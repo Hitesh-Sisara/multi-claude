@@ -1,4 +1,4 @@
-// seatbay-launcher — the executable inside every generated "Claude <Name>.app".
+// mc-launcher — the executable inside every generated "Claude <Name>.app".
 //
 // LaunchServices starts this tiny program. It makes a private copy-on-write clone of the installed,
 // Anthropic-signed Claude.app, gives the clone this instance's coloured icon, and `exec`s the
@@ -19,7 +19,7 @@
 import AppKit
 import Darwin
 import Foundation
-import SeatbayCore
+import MultiClaudeCore
 
 // MARK: - Small helpers
 
@@ -62,7 +62,7 @@ enum Reaper {
 
     static func run(pid: pid_t, instanceID: String, wrapper: String, executableName: String) -> Never {
         for sig in [SIGHUP, SIGINT, SIGTERM, SIGPIPE] { signal(sig, SIG_IGN) }
-        let dir = SB.runtimeDir(instanceID: instanceID).path
+        let dir = MC.runtimeDir(instanceID: instanceID).path
         RuntimeFiles.sweepRetired()   // e.g. the clone a crash left behind, which the launcher just moved aside
 
         var watched = pid
@@ -124,20 +124,20 @@ let info = Bundle.main.infoDictionary ?? [:]
 // This app's real location. macOS may have been handed the link that the clean-up helper leaves at
 // the clone's path (a Dock tile kept from the last run, windows reopened at login); that link is
 // replaced below, so nothing may depend on the path we were started through.
-let wrapperURL = URL(fileURLWithPath: SB.realPath(Bundle.main.bundlePath), isDirectory: true)
+let wrapperURL = URL(fileURLWithPath: MC.realPath(Bundle.main.bundlePath), isDirectory: true)
 let instanceName = (info["CFBundleDisplayName"] as? String) ?? "Claude instance"
 
-guard let rawDataDir = info[SB.infoKeyDataDir] as? String, !rawDataDir.isEmpty else {
+guard let rawDataDir = info[MC.infoKeyDataDir] as? String, !rawDataDir.isEmpty else {
     showAlertAndExit("\(instanceName) is damaged",
-                     "This instance app has no data folder configured. Open Seatbay and rebuild it.")
+                     "This instance app has no data folder configured. Open Multi Claude and rebuild it.")
 }
-let dataDir = SB.normalize(rawDataDir)
-let instanceID = (info[SB.infoKeyInstanceID] as? String) ?? ""
+let dataDir = MC.normalize(rawDataDir)
+let instanceID = (info[MC.infoKeyInstanceID] as? String) ?? ""
 
 // Locate Claude.app: configured path first, then wherever LaunchServices knows it by bundle id.
-var claudeAppURL = URL(fileURLWithPath: (info[SB.infoKeyTargetApp] as? String) ?? SB.defaultClaudeAppPath)
+var claudeAppURL = URL(fileURLWithPath: (info[MC.infoKeyTargetApp] as? String) ?? MC.defaultClaudeAppPath)
 if !FileManager.default.fileExists(atPath: claudeAppURL.path) {
-    if let found = NSWorkspace.shared.urlForApplication(withBundleIdentifier: SB.claudeBundleID) {
+    if let found = NSWorkspace.shared.urlForApplication(withBundleIdentifier: MC.claudeBundleID) {
         claudeAppURL = found
     } else {
         showAlertAndExit("Claude is not installed",
@@ -183,7 +183,7 @@ if !instanceID.isEmpty {
     let name = executableURL.lastPathComponent
     var asked: Set<pid_t> = []
     for _ in 0..<100 {
-        let mains = ProcessInspector.processes(under: SB.runtimeDir(instanceID: instanceID).path)
+        let mains = ProcessInspector.processes(under: MC.runtimeDir(instanceID: instanceID).path)
             .filter { ProcessInspector.isCloneExecutable($0.executable, executableName: name) }
         if mains.isEmpty { break }
         for process in mains where !asked.contains(process.pid) {
@@ -211,12 +211,12 @@ do {
 func makeClone() -> URL? {
     guard !instanceID.isEmpty else { return nil }
     let fm = FileManager.default
-    let dir = SB.runtimeDir(instanceID: instanceID)
+    let dir = MC.runtimeDir(instanceID: instanceID)
     do {
-        try fm.createDirectory(at: SB.runtimeRoot, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try fm.createDirectory(at: MC.runtimeRoot, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         // Clones only cost nothing on a copy-on-write volume shared with Claude.app.
         let source = try claudeAppURL.resourceValues(forKeys: [.volumeSupportsFileCloningKey, .volumeIdentifierKey])
-        let target = try SB.runtimeRoot.resourceValues(forKeys: [.volumeIdentifierKey])
+        let target = try MC.runtimeRoot.resourceValues(forKeys: [.volumeIdentifierKey])
         guard source.volumeSupportsFileCloning == true,
               let a = source.volumeIdentifier, let b = target.volumeIdentifier, a.isEqual(b) else {
             log("\(instanceName): Claude.app can't be cloned here (different or non-APFS volume); running it directly")
@@ -258,8 +258,8 @@ if let clone = makeClone(), let cloneExecutable = Bundle(url: clone)?.executable
     log("\(instanceName): starting from clone (\(Int(Date().timeIntervalSince(started) * 1000)) ms to prepare)")
 }
 
-var arguments = [launchURL.path, SB.dataDirSwitch + dataDir]
-arguments += (info[SB.infoKeyExtraArgs] as? [String]) ?? []
+var arguments = [launchURL.path, MC.dataDirSwitch + dataDir]
+arguments += (info[MC.infoKeyExtraArgs] as? [String]) ?? []
 // Forward anything we were started with (except the legacy process-serial-number flag).
 arguments += CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-psn_") }
 

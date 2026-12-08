@@ -21,7 +21,7 @@ jobs:
           test "v$(tr -d '[:space:]' < VERSION)" = "$GITHUB_REF_NAME" || { echo "VERSION doesn't match $GITHUB_REF_NAME"; exit 1; }
       - name: Unit tests
         run: swift test
-      - name: Build universal Seatbay.zip
+      - name: Build universal MultiClaude.zip
         run: ./scripts/build.sh --universal --zip
       - name: Release notes from CHANGELOG.md
         run: |
@@ -34,13 +34,13 @@ jobs:
           cat >> notes.md <<NOTES
 
           ### Install
-          Download **Seatbay.zip**, unzip it and move Seatbay.app to Applications. The app is ad-hoc signed, not notarized: the first time, right-click it and choose **Open**. Check the download with \`shasum -a 256 -c Seatbay.zip.sha256\`.
+          Download **MultiClaude.zip**, unzip it and move Multi Claude.app to Applications. The app is ad-hoc signed, not notarized: the first time, right-click it and choose **Open**. Check the download with \`shasum -a 256 -c MultiClaude.zip.sha256\`.
 
-          Seatbay is an independent open-source project, not affiliated with Anthropic.
+          Multi Claude is an independent open-source project, not affiliated with Anthropic.
           NOTES
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" build/Seatbay.zip build/Seatbay.zip.sha256 \
-            --title "Seatbay ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+          gh release create "$GITHUB_REF_NAME" build/MultiClaude.zip build/MultiClaude.zip.sha256 \
+            --title "Multi Claude ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag

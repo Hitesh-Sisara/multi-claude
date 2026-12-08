@@ -1,9 +1,9 @@
 #!/bin/bash
-# Builds Seatbay.app into ./build.
+# Builds Multi Claude.app into ./build.
 #
 #   scripts/build.sh               build for this Mac
 #   scripts/build.sh --universal   one app for Apple silicon and Intel (what releases use)
-#   scripts/build.sh --zip         also write build/Seatbay.zip and build/Seatbay.zip.sha256
+#   scripts/build.sh --zip         also write build/MultiClaude.zip and build/MultiClaude.zip.sha256
 #   scripts/build.sh --install     also copy the app to ~/Applications
 #
 # The version comes from ./VERSION (or $SEATBAY_VERSION); the build number from the git history.
@@ -25,15 +25,15 @@ BUILD_NUMBER="${SEATBAY_BUILD:-$(git rev-list --count HEAD 2>/dev/null || echo 1
 ARCH=()
 [[ $UNIVERSAL == 1 ]] && ARCH=(--arch arm64 --arch x86_64)
 
-swift build -c release ${ARCH[@]+"${ARCH[@]}"} --product seatbay-launcher
-swift build -c release ${ARCH[@]+"${ARCH[@]}"} --product Seatbay
+swift build -c release ${ARCH[@]+"${ARCH[@]}"} --product mc-launcher
+swift build -c release ${ARCH[@]+"${ARCH[@]}"} --product MultiClaude
 BIN="$(swift build -c release ${ARCH[@]+"${ARCH[@]}"} --show-bin-path)"
 
-APP="build/Seatbay.app"
+APP="build/Multi Claude.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN/Seatbay" "$APP/Contents/MacOS/Seatbay"
-cp "$BIN/seatbay-launcher" "$APP/Contents/Resources/seatbay-launcher"
+cp "$BIN/MultiClaude" "$APP/Contents/MacOS/MultiClaude"
+cp "$BIN/mc-launcher" "$APP/Contents/Resources/mc-launcher"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -41,10 +41,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleExecutable</key><string>Seatbay</string>
-  <key>CFBundleIdentifier</key><string>in.sisara.seatbay</string>
-  <key>CFBundleName</key><string>Seatbay</string>
-  <key>CFBundleDisplayName</key><string>Seatbay</string>
+  <key>CFBundleExecutable</key><string>MultiClaude</string>
+  <key>CFBundleIdentifier</key><string>com.multiclaude.manager</string>
+  <key>CFBundleName</key><string>Multi Claude</string>
+  <key>CFBundleDisplayName</key><string>Multi Claude</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
@@ -55,7 +55,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>Open source under the MIT License. Not affiliated with Anthropic.</string>
   <key>NSAppleEventsUsageDescription</key>
-  <string>Seatbay passes a sign-in link to the Claude instance you are signing in to.</string>
+  <string>Multi Claude passes a sign-in link to the Claude instance you are signing in to.</string>
   <!-- Only used while a sign-in relay is active; claude:// is handed back to Claude afterwards. -->
   <key>CFBundleURLTypes</key>
   <array>
@@ -69,24 +69,24 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-"$APP/Contents/MacOS/Seatbay" --render-app-icon "$APP/Contents/Resources/AppIcon.icns" assets/seatbay-icon.svg
+"$APP/Contents/MacOS/MultiClaude" --render-app-icon "$APP/Contents/Resources/AppIcon.icns" assets/multi-claude-icon.svg
 # Ad-hoc signatures: the app isn't notarized (see README, "First open").
-codesign --force --sign - "$APP/Contents/Resources/seatbay-launcher"
+codesign --force --sign - "$APP/Contents/Resources/mc-launcher"
 codesign --force --sign - "$APP"
 codesign --verify --strict "$APP"
 echo "Built $APP $VERSION ($BUILD_NUMBER)$([[ $UNIVERSAL == 1 ]] && echo ', universal')"
 
 if [[ $ZIP == 1 ]]; then
-  rm -f build/Seatbay.zip build/Seatbay.zip.sha256
-  ditto -c -k --sequesterRsrc --keepParent "$APP" build/Seatbay.zip
-  (cd build && shasum -a 256 Seatbay.zip > Seatbay.zip.sha256)
-  echo "Wrote build/Seatbay.zip ($(du -h build/Seatbay.zip | cut -f1)) and its SHA-256"
+  rm -f build/MultiClaude.zip build/MultiClaude.zip.sha256
+  ditto -c -k --sequesterRsrc --keepParent "$APP" build/MultiClaude.zip
+  (cd build && shasum -a 256 MultiClaude.zip > MultiClaude.zip.sha256)
+  echo "Wrote build/MultiClaude.zip ($(du -h build/MultiClaude.zip | cut -f1)) and its SHA-256"
 fi
 
 if [[ $INSTALL == 1 ]]; then
   mkdir -p "$HOME/Applications"
-  rm -rf "$HOME/Applications/Seatbay.app"
-  cp -R "$APP" "$HOME/Applications/Seatbay.app"
-  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/Seatbay.app" || true
-  echo "Installed to ~/Applications/Seatbay.app"
+  rm -rf "$HOME/Applications/Multi Claude.app" "$HOME/Applications/Seatbay.app"   # Seatbay was its name in 1.0
+  cp -R "$APP" "$HOME/Applications/Multi Claude.app"
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/Multi Claude.app" || true
+  echo "Installed to ~/Applications/Multi Claude.app"
 fi

@@ -2,15 +2,15 @@
 import PackageDescription
 
 let package = Package(
-    name: "Seatbay",
+    name: "MultiClaude",
     platforms: [.macOS(.v14)],
     targets: [
         // Shared code: process inspection, Info.plist keys, paths.
-        .target(name: "SeatbayCore", path: "Sources/SeatbayCore"),
+        .target(name: "MultiClaudeCore", path: "Sources/MultiClaudeCore"),
         // Tiny launcher copied into every generated instance app.
-        .executableTarget(name: "seatbay-launcher", dependencies: ["SeatbayCore"], path: "Sources/Launcher"),
+        .executableTarget(name: "mc-launcher", dependencies: ["MultiClaudeCore"], path: "Sources/Launcher"),
         // The manager app (SwiftUI) and its command line.
-        .executableTarget(name: "Seatbay", dependencies: ["SeatbayCore"], path: "Sources/Seatbay"),
-        .testTarget(name: "SeatbayTests", dependencies: ["Seatbay", "SeatbayCore"], path: "Tests/SeatbayTests"),
+        .executableTarget(name: "MultiClaude", dependencies: ["MultiClaudeCore"], path: "Sources/MultiClaude"),
+        .testTarget(name: "MultiClaudeTests", dependencies: ["MultiClaude", "MultiClaudeCore"], path: "Tests/MultiClaudeTests"),
     ]
 )

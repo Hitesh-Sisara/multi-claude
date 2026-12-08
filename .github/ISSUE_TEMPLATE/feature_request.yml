@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea for Seatbay
+description: Suggest an idea for Multi Claude
 labels: [enhancement]
 body:
   - type: textarea
@@ -12,4 +12,4 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: How could Seatbay help?
+      label: How could Multi Claude help?

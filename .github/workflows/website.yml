@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://seatbay.sisara.in
+      url: https://multi-claude.sisara.in
     defaults:
       run:
         working-directory: website

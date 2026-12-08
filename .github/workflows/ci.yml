@@ -24,18 +24,18 @@ jobs:
           swift --version
       - name: Unit tests
         run: swift test
-      - name: Build Seatbay.app (universal)
+      - name: Build Multi Claude.app (universal)
         run: ./scripts/build.sh --universal --zip
       - name: Check the app bundle
         run: |
-          codesign --verify --strict build/Seatbay.app
-          lipo -info build/Seatbay.app/Contents/MacOS/Seatbay
-          test -s build/Seatbay.app/Contents/Resources/AppIcon.icns
-          build/Seatbay.app/Contents/MacOS/Seatbay --backup-schedule status
+          codesign --verify --strict "build/Multi Claude.app"
+          lipo -info "build/Multi Claude.app"/Contents/MacOS/MultiClaude
+          test -s "build/Multi Claude.app"/Contents/Resources/AppIcon.icns
+          "build/Multi Claude.app"/Contents/MacOS/MultiClaude --backup-schedule status
       - uses: actions/upload-artifact@v4
         with:
-          name: Seatbay-${{ github.sha }}
-          path: build/Seatbay.zip
+          name: Multi Claude-${{ github.sha }}
+          path: build/MultiClaude.zip
           retention-days: 14
 
   website:
