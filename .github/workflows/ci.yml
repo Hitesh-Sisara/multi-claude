@@ -32,7 +32,7 @@ jobs:
           lipo -info "build/Multi Claude.app"/Contents/MacOS/MultiClaude
           test -s "build/Multi Claude.app"/Contents/Resources/AppIcon.icns
           "build/Multi Claude.app"/Contents/MacOS/MultiClaude --backup-schedule status
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Multi Claude-${{ github.sha }}
           path: build/MultiClaude.zip
