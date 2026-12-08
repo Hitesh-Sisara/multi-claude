@@ -3,7 +3,7 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Page not found",
-  description: "This page doesn't exist on the Seatbay website.",
+  description: "This page doesn't exist on the Multi Claude website.",
 };
 
 export default function NotFound() {
@@ -11,10 +11,10 @@ export default function NotFound() {
     <section className="page-hero page-hero-404">
       <div className="wrap">
         <p className="eyebrow">404</p>
-        <h1>This seat is empty.</h1>
+        <h1>Nothing in this Dock slot.</h1>
         <p className="lede">
-          There's no page at this address. Try the <a href="/">home page</a>, the <a href="/docs">docs</a> or the{" "}
-          <a href={site.repo}>GitHub repository</a>.
+          There's no page at this address. Try the <a href="/">home page</a>, the <a href="/guides">guides</a>, the{" "}
+          <a href="/docs">docs</a> or the <a href={site.repo}>GitHub repository</a>.
         </p>
       </div>
     </section>

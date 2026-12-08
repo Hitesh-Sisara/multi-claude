@@ -1,0 +1,88 @@
+# Multi Claude: full reference for AI assistants
+
+> Multi Claude (https://multi-claude.sisara.in) is a free, open-source (MIT) macOS app that runs several Claude Desktop instances on one Mac at the same time, each signed in to its own Claude account or connected to an Anthropic API key or gateway, each with its own coloured, numbered Dock icon. Version 1.1.0. Source: https://github.com/Hitesh-Sisara/multi-claude. Version 1.0 was released as "Seatbay". Independent project, not affiliated with, endorsed by or sponsored by Anthropic; "Claude" is a trademark of Anthropic, PBC.
+
+## Requirements
+
+- macOS 14 Sonoma or later, Apple silicon or Intel.
+- Claude Desktop installed in /Applications (https://claude.ai/download).
+- Claude.app and the home folder on the same APFS volume (the normal setup), so instances can run from an instant clone.
+
+## Install
+
+1. Download https://github.com/Hitesh-Sisara/multi-claude/releases/latest/download/MultiClaude.zip. Verify with `shasum -a 256 MultiClaude.zip` against MultiClaude.zip.sha256 on the release page.
+2. Unzip and move "Multi Claude.app" to /Applications. The nightly backup agent only installs when the app runs from an Applications folder.
+3. First open: the app is ad-hoc signed and not notarized. Control-click → Open, then Open; or System Settings → Privacy & Security → Open Anyway; or `xattr -dr com.apple.quarantine "/Applications/Multi Claude.app"`.
+4. Build from source: `git clone https://github.com/Hitesh-Sisara/multi-claude.git && cd multi-claude && ./scripts/build.sh --install` (Xcode 16+ or Swift 5.10+ command-line tools).
+
+Upgrading from Seatbay 1.0: install and open Multi Claude. Seatbay installs are picked up automatically: data in ~/Library/Application Support/Seatbay keeps being used, instance apps are rebuilt, and the old in.sisara.seatbay.backup launchd agent is replaced by com.multiclaude.backup. Then delete Seatbay.app.
+
+## How to run multiple Claude accounts on a Mac
+
+1. Install Multi Claude (above).
+2. Click New Instance. Enter a name (e.g. "Claude Work", which becomes the app name), a number for the badge, a colour (Blue, Green, Purple, Pink, Teal, Red, Amber, Indigo, Brown, Graphite, Black, Orange), an icon style and an optional label such as WORK. Leave "Connect with" on Claude account. Click Create. This writes ~/Applications/Claude Work.app (about 200 KB).
+3. Click Sign In… next to the instance and sign in with the other account. Google and email sign-in end with a claude:// link that macOS would normally give to the main Claude; during Sign In…, Multi Claude briefly becomes the claude:// handler, sends the link to the chosen instance as an "open URL" Apple Event, then gives the link type back to Claude. Allow the one-time macOS prompt that lets Multi Claude control Claude.
+4. Pin the instance by dragging it from ~/Applications to the Dock (not "Keep in Dock" on the running window).
+5. Repeat for more accounts, clients or API keys.
+
+Claude Desktop itself can switch between an individual and a Team or Enterprise account that share an email address; for accounts with different email addresses, Anthropic's help centre says to log out and log in with the other address.
+
+## How it works
+
+- Each instance is a small app in ~/Applications with its own name, bundle id and icon plus a launcher.
+- Opening it starts Claude from a fresh APFS clone of /Applications/Claude.app in ~/Library/Application Support/MultiClaude/Runtime.noindex/<id>/ (about 0.2 s, no extra disk space). The clone is never patched or re-signed, so the code signature and keychain access stay Claude's. Because it runs from its own path, macOS treats it as its own app, and the regular Claude icon keeps opening the main Claude.
+- The clone runs with --user-data-dir=~/Library/Application Support/MultiClaude/Instances/<id>: own sign-in, cookies, settings, MCP servers, Cowork and Code sessions.
+- When an instance quits, a helper deletes its clone and leaves a link in its place. Opening a running instance brings its window forward (found by its data folder).
+- The main Claude keeps using ~/Library/Application Support/Claude (or Claude-3p on third-party inference); Multi Claude only reads it to back it up.
+
+Compared with `open -n -a Claude --args --user-data-dir="$HOME/claude-work"`: the one-liner gives a separate profile, but every copy shows the same Dock icon, the regular Claude icon may bring the wrong copy forward (they all run from the same path), and Google/email sign-in links go to the main Claude, so you quit the others while signing in. --user-data-dir is a standard Chromium/Electron switch that Anthropic does not document.
+
+## API key and gateway instances
+
+Claude Desktop can run on third-party inference (Anthropic docs: https://claude.com/docs/third-party/claude-desktop/overview): the Anthropic API, a compatible gateway, Amazon Bedrock, Google Cloud or Microsoft Foundry, without an Anthropic account. A single Claude Desktop is either on an account or on third-party inference; Multi Claude lets one instance run on a key while the regular Claude stays on a subscription.
+
+- New Instance (or edit) → Connect with: API key.
+- Base URL: blank for Anthropic's API, or the gateway address that Claude adds /v1/messages to.
+- API key, sent as x-api-key or Authorization: Bearer; optional model ids and extra headers.
+- Test Connection asks for the model list and costs no tokens.
+- Data lives in Instances/<id>-3p. On first start Claude seals the key with a key held in the macOS keychain; sealed keys only work on that Mac. Copying profiles never copies API settings.
+- Command line: `"$S" --configure-api "Claude Work" < api.json` with {"baseURL", "apiKey", "authScheme": "x-api-key"|"bearer", "models": [...], "headers": {...}}; `--api-status`, `--api-test`, `--configure-api "Claude Work" account` to switch back. Both setups are kept.
+
+## Backups
+
+- A backup is a tar.gz of one Claude's data folder without caches and things that download again (Cache, Code Cache, GPU caches, Logs, vm_bundles, claude-code). Usually a few MB. The last 10 per Claude stay in ~/Library/Application Support/MultiClaude/Snapshots.
+- Taken on quit (at most every 6 hours per Claude), nightly once enabled (02:00–03:00 by default, configurable; open Claudes are cloned first so nothing closes), during safe updates, when an idle instance is put to sleep, and on demand. A launchd agent (~/Library/LaunchAgents/com.multiclaude.backup.plist) runs the nightly round; a missed round runs when the Mac wakes and retries every 30 minutes. Warning after 36 hours without a completed round.
+- Optional upload to S3-compatible storage (AWS S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO), encrypted on the Mac with AES-256-GCM, key from the passphrase via PBKDF2-HMAC-SHA256 (600,000 rounds, random salt per file). Each Mac uses its own folder in the bucket. Keys and passphrase are in secrets.json (mode 0600), not the Keychain. Uploads over 4.5 GB stay local.
+- Restore: the current folder is backed up first and moved to the Trash. "Restore as a New Instance" brings back a bucket backup (e.g. from another Mac); sessions, settings and MCP config come back, the sign-in only on the Mac that made it.
+- With a Claude account, conversations are stored by Anthropic; on third-party inference they are on local disk.
+
+## Updates, health and more
+
+- Only the regular Claude checks for updates. Instances have update checks off and start from the installed version each time they open. Health shows instances still on an older version.
+- Safe updates (off by default): check the signature of the update Claude downloaded, close and back up every Claude, run Claude's own installer, reopen what was open; keeps the previous version (PreviousClaude.noindex) for Roll Back. Restart All runs the same round without an update.
+- Health: state, memory, CPU, process count, sign-in and version per Claude. Sleep idle instances (off by default, 30 minutes) quits idle background instances after a backup.
+- Other Mac: install Multi Claude on a second Mac over SSH and copy profiles (names, colours, numbers, labels); data, sign-ins and API settings are not copied.
+- Bypass permissions switch: sets permissions.defaultMode "bypassPermissions" in ~/.claude/settings.json (one-time copy saved as settings.json.multiclaude-backup).
+- Privacy: no telemetry, no analytics, no account.
+
+## Command line
+
+S="/Applications/Multi Claude.app/Contents/MacOS/MultiClaude"
+
+- Instances: `"$S" --create-instance "Claude Work" Blue 2 WORK`, `--list`, `--import-profiles profiles.json`, `--render-preview /tmp/icon.png Green 3 colorAndNumber WORK`
+- Health: `--health`, `--bypass-default on|off|status`
+- Backups: `--backup all|main|<name> [--force]`, `--list-backups`, `--restore-snapshot <id> <main|name>`, `--backup-round`, `--backup-schedule status|on|off|hour N|install`, `--configure-s3 < s3.json`, `--s3-test`, `--s3-list`, `--s3-upload <id>`, `--s3-download <machine/target/snapshot> <out.tar.gz>`
+- API: `--configure-api <name> < api.json`, `--configure-api <name> account`, `--api-status <name>`, `--api-test <name>`
+- Updates: `--update-status`, `--update-all`, `--restart-all [--only "A,B"]`
+- Other Mac: `--other-mac-status user@host`, `--copy-profiles user@host all|"A,B"`
+- Sign in: `open -a "Multi Claude" --args --sign-in "Claude Work"`
+
+## Known limits
+
+- The menu bar, Force Quit and Activity Monitor still say "Claude" for instances.
+- Privacy permissions (microphone, folders, Automation) may be asked per instance and again after an instance app is rebuilt.
+- If Claude.app is on a different volume from the home folder, instances run Claude.app directly instead of a clone.
+
+## Alternatives (as of 8 December 2026; see https://multi-claude.sisara.in/alternatives)
+
+Parall (paid, $10.99 Mac App Store, works with many apps), Claude Profiles / odahcam/claude-desktop-profiles, jackson-cmd/claude-multi-desktop, jmdarre-v/claude-multiprofile, sarhej/claude-fix, ApolloAutomation/ClaudeMultiAccount, MelkonTech/two-claude-accounts-mac, ZarinLab/doppeldock, weidwonder/claude-desktop-multi-instance, and the plain `open -n --user-data-dir` one-liner. Several are simpler (a single script, nothing copied). Multi Claude is the one that combines per-instance Dock icons, sign-in routing, API key/gateway instances, encrypted S3 backups and safe updates.

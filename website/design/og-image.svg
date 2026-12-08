@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
-  <title>Seatbay: run multiple Claude Desktop accounts on one Mac</title>
+  <title>Multi Claude: run multiple Claude Desktop accounts on one Mac</title>
   <defs>
     <radialGradient id="glow-violet" cx="0.12" cy="-0.1" r="0.75">
       <stop offset="0" stop-color="#6a45f0" stop-opacity="0.55"/>
@@ -27,7 +27,7 @@
       <path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
     </pattern>
 
-    <!-- Seatbay icon parts (from assets/seatbay-icon.svg, ids prefixed) -->
+    <!-- Multi Claude icon parts (from public/multi-claude-icon.svg, ids prefixed) -->
     <linearGradient id="i-bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#232838"/>
       <stop offset="1" stop-color="#0d1017"/>
@@ -79,7 +79,7 @@
   <g transform="translate(45.6 19.65) scale(0.1467)">
     <use href="#i-tiles"/>
   </g>
-  <text x="184" y="101" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38" font-weight="700" fill="#ffffff" letter-spacing="-0.5">Seatbay</text>
+  <text x="184" y="101" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38" font-weight="700" fill="#ffffff" letter-spacing="-0.5">Multi Claude</text>
 
   <!-- headline -->
   <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="700" letter-spacing="-1.6">
@@ -97,7 +97,7 @@
   <!-- footer -->
   <line x1="72" y1="522" x2="1128" y2="522" stroke="#ffffff" stroke-opacity="0.1"/>
   <text x="72" y="568" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="22" fill="#8d94a9">Free and open source  ·  MIT  ·  macOS 14+  ·  Apple silicon and Intel</text>
-  <text x="1128" y="568" text-anchor="end" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#e3e6f0">seatbay.sisara.in</text>
+  <text x="1128" y="568" text-anchor="end" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#e3e6f0">multi-claude.sisara.in</text>
 
   <!-- the app icon -->
   <circle cx="946" cy="282" r="250" fill="url(#halo)"/>

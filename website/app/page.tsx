@@ -23,16 +23,18 @@ import {
   IconSignIn,
   IconTerminal,
 } from "@/components/Icons";
+import { FaqList } from "@/components/Page";
 import { faq, faqText } from "@/lib/content";
+import { guidePath, guides } from "@/lib/guides";
 import { faqLd, pageMeta, softwareLd, sourceCodeLd } from "@/lib/seo";
 import { disclaimer, site } from "@/lib/site";
 
 export const metadata = pageMeta({
   path: "/",
-  title: "Seatbay: run multiple Claude Desktop accounts on your Mac",
+  title: "Multi Claude: run multiple Claude Desktop accounts on one Mac",
   absoluteTitle: true,
   description:
-    "Run multiple Claude Desktop instances on macOS, each signed in to its own account or API key gateway, with its own numbered Dock icon. Free and open source.",
+    "Multi Claude runs multiple Claude Desktop accounts on one Mac at once, each with its own sign-in or API key and numbered Dock icon. Free and open source.",
 });
 
 type Feature = { icon: ReactNode; tone: string; title: string; body: ReactNode };
@@ -56,8 +58,8 @@ const features: Feature[] = [
     title: "Sign in without quitting",
     body: (
       <>
-        Google and email sign-in end with a <code>claude://</code> link. Seatbay hands it to the instance that asked,
-        so the others keep running.
+        Google and email sign-in end with a <code>claude://</code> link. Multi Claude hands it to the instance that
+        asked, so the others keep running.
       </>
     ),
   },
@@ -77,7 +79,7 @@ const features: Feature[] = [
     icon: <IconShield />,
     tone: "blue",
     title: "Safe updates",
-    body: "Opt in, and Seatbay checks that the downloaded Claude update is signed by Anthropic, backs everything up, runs Claude's own installer and reopens what was open. Roll Back if needed.",
+    body: "Opt in, and Multi Claude checks that the downloaded Claude update is signed by Anthropic, backs everything up, runs Claude's own installer and reopens what was open. Roll Back if needed.",
   },
   {
     icon: <IconPulse />,
@@ -95,7 +97,7 @@ const features: Feature[] = [
     icon: <IconMacs />,
     tone: "violet",
     title: "Your second Mac, too",
-    body: "Install Seatbay on another Mac over SSH and copy your profiles there: names, colours, numbers and labels. Sign-ins stay on the Mac they belong to.",
+    body: "Install Multi Claude on another Mac over SSH and copy your profiles there: names, colours, numbers and labels. Sign-ins stay on the Mac they belong to.",
   },
 ];
 
@@ -158,16 +160,18 @@ export default function Home() {
         <div className="wrap hero-inner">
           <p className="pill">
             <span className="pill-dot" aria-hidden="true" />
-            Free and open source · macOS 14+ · Formerly Multi Claude
+            Free and open source · macOS 14+ · v{site.version}
           </p>
           <h1 id="hero-title">
-            Every Claude account,
-            <br />
-            <span className="grad">its own seat in the Dock.</span>
+            <span className="hero-name">
+              Multi Claude<span className="sr-only">: </span>
+            </span>
+            Run multiple Claude Desktop accounts <span className="grad">on one Mac.</span>
           </h1>
           <p className="lede hero-lede">
-            Seatbay runs several Claude Desktop apps on one Mac at the same time. Each one is signed in to a different
-            Claude account, or connected to an API key or gateway, and has its own coloured, numbered Dock icon.
+            Multi Claude runs several Claude Desktop apps on one Mac at the same time. Each one is signed in to a
+            different Claude account, or connected to an API key or gateway, and has its own coloured, numbered Dock
+            icon. No signing out, no juggling.
           </p>
           <div className="btn-row hero-cta">
             <a className="btn btn-light btn-lg" href={site.download}>
@@ -254,8 +258,9 @@ export default function Home() {
             <p className="eyebrow">How it works</p>
             <h2 id="how-title">A tiny app per instance, a private clone of Claude</h2>
             <p className="lede">
-              Seatbay doesn't patch Claude. Each instance is a small app it generates in <code>~/Applications</code>,
-              and opening it starts Claude from a fresh APFS clone with its own data folder.
+              Multi Claude doesn't patch Claude. Each instance is a small app it generates in{" "}
+              <code>~/Applications</code>, and opening it starts Claude from a fresh APFS clone with its own data
+              folder.
             </p>
           </header>
 
@@ -279,7 +284,7 @@ export default function Home() {
             </div>
             <div className="flow-node flow-node-main">
               <span className="flow-kicker">2 · It runs from</span>
-              <code>…/Seatbay/Runtime.noindex/&lt;id&gt;/Claude Work.app</code>
+              <code>…/MultiClaude/Runtime.noindex/&lt;id&gt;/Claude Work.app</code>
               <span className="flow-note">
                 A private copy, so macOS treats it as its own app. Never patched or re-signed, so the code signature
                 and keychain access stay Claude's.
@@ -314,15 +319,15 @@ export default function Home() {
             <li>
               <h3>No duplicates</h3>
               <p>
-                Opening an instance that's already running just brings its window forward. Seatbay finds it by its data
-                folder in the process table.
+                Opening an instance that's already running just brings its window forward. Multi Claude finds it by its
+                data folder in the process table.
               </p>
             </li>
             <li>
               <h3>Your main Claude is untouched</h3>
               <p>
-                It keeps using <code>~/Library/Application Support/Claude</code>. Seatbay never changes that folder; it
-                only reads it to back it up.
+                It keeps using <code>~/Library/Application Support/Claude</code>. Multi Claude never changes that folder;
+                it only reads it to back it up.
               </p>
             </li>
           </ul>
@@ -336,8 +341,8 @@ export default function Home() {
             <p className="eyebrow">API instances</p>
             <h2 id="api-title">Claude Desktop with an API key or any gateway</h2>
             <p className="lede">
-              Claude Desktop can run on an API key instead of a Claude account. Seatbay sets that up per instance, so
-              one Dock icon can be your subscription and the next your team's gateway.
+              Claude Desktop can run on an API key instead of a Claude account. Multi Claude sets that up per instance,
+              so one Dock icon can be your subscription and the next your team's gateway.
             </p>
             <ul className="ticks">
               <li>
@@ -368,9 +373,12 @@ export default function Home() {
                 <span>Switch an instance between account and API key at any time; both setups are kept.</span>
               </li>
             </ul>
-            <p>
+            <p className="btn-row">
+              <a className="text-link" href={guidePath("claude-desktop-api-key-gateway")}>
+                Guide: Claude Desktop with an API key or gateway <IconArrow className="inline-arrow" />
+              </a>
               <a className="text-link" href="/docs#api-instances">
-                Set up an API instance <IconArrow className="inline-arrow" />
+                Docs <IconArrow className="inline-arrow" />
               </a>
             </p>
           </div>
@@ -431,8 +439,8 @@ export default function Home() {
             <p className="eyebrow">Backups</p>
             <h2 id="backups-title">Back up Claude Desktop without thinking about it</h2>
             <p className="lede">
-              A backup holds a Claude's sign-in, settings and local session data, without caches and downloads. Seatbay
-              takes them for your main Claude and every instance.
+              A backup holds a Claude's sign-in, settings and local session data, without caches and downloads. Multi
+              Claude takes them for your main Claude and every instance.
             </p>
           </header>
           <div className="backup-grid">
@@ -455,7 +463,7 @@ export default function Home() {
                 <span className="tl-when">Catch-up</span>
                 <p>
                   Asleep or offline at night? The round runs once the Mac is awake and retries every 30 minutes until it
-                  succeeds. A launchd agent runs it, so Seatbay doesn't need to be open.
+                  succeeds. A launchd agent runs it, so Multi Claude doesn't need to be open.
                 </p>
               </li>
               <li>
@@ -488,9 +496,14 @@ export default function Home() {
                 Backups are usually a few MB, and the last 10 per Claude stay on your Mac. A backup contains sign-in
                 data, so treat the folder and the bucket like passwords.
               </p>
-              <a className="text-link" href="/docs#backups">
-                Set up S3 or R2 <IconArrow className="inline-arrow" />
-              </a>
+              <p className="btn-row">
+                <a className="text-link" href={guidePath("back-up-claude-desktop")}>
+                  Guide: back up Claude Desktop <IconArrow className="inline-arrow" />
+                </a>
+                <a className="text-link" href="/docs#backups">
+                  Set up S3 or R2 <IconArrow className="inline-arrow" />
+                </a>
+              </p>
             </div>
           </div>
         </div>
@@ -510,9 +523,14 @@ export default function Home() {
             </p>
           </header>
           <Code code={`open -n -a Claude --args --user-data-dir="$HOME/claude-work"`} label="The one-liner" />
+          <p className="section-note">
+            <a className="text-link" href={guidePath("claude-desktop-user-data-dir")}>
+              How --user-data-dir works, and where it falls short <IconArrow className="inline-arrow" />
+            </a>
+          </p>
           <div className="table-wrap">
             <table className="cmp">
-              <caption className="sr-only">The open -n one-liner compared with Seatbay</caption>
+              <caption className="sr-only">The open -n one-liner compared with Multi Claude</caption>
               <thead>
                 <tr>
                   <th scope="col">
@@ -521,7 +539,7 @@ export default function Home() {
                   <th scope="col">
                     <code>open -n</code> one-liner
                   </th>
-                  <th scope="col">Seatbay</th>
+                  <th scope="col">Multi Claude</th>
                 </tr>
               </thead>
               <tbody>
@@ -600,25 +618,26 @@ export default function Home() {
               <span className="step-n">1</span>
               <h3>Download</h3>
               <p>
-                Download <a href={site.download}>Seatbay.zip</a> from the{" "}
-                <a href={site.releases}>latest release</a>, unzip it and move <strong>Seatbay.app</strong> to your
+                Download <a href={site.download}>MultiClaude.zip</a> from the{" "}
+                <a href={site.releases}>latest release</a>, unzip it and move <strong>Multi Claude.app</strong> to your
                 Applications folder.
               </p>
               <a className="btn btn-primary btn-sm" href={site.download}>
                 <IconDownload className="btn-icon" />
-                Seatbay.zip
+                MultiClaude.zip
               </a>
             </li>
             <li className="card step">
               <span className="step-n">2</span>
               <h3>Open it the first time</h3>
               <p>
-                Seatbay is ad-hoc signed, not notarized, so macOS blocks a plain double-click the first time.{" "}
-                <strong>Control-click (or right-click) Seatbay → Open</strong>, then click Open.
+                Multi Claude is ad-hoc signed, not notarized, so macOS blocks a plain double-click the first time.{" "}
+                <strong>Control-click (or right-click) Multi Claude → Open</strong>, then click Open.
               </p>
               <p className="muted small">
                 No Open button on newer macOS? Go to System Settings → Privacy &amp; Security and click{" "}
-                <strong>Open Anyway</strong>. Or run <code>xattr -dr com.apple.quarantine /Applications/Seatbay.app</code>.
+                <strong>Open Anyway</strong>. Or run{" "}
+                <code>xattr -dr com.apple.quarantine &quot;/Applications/Multi Claude.app&quot;</code>.
               </p>
             </li>
             <li className="card step">
@@ -635,40 +654,66 @@ export default function Home() {
               <h3>Build from source</h3>
               <p>
                 Needs Xcode 16 or later, or its command-line tools with Swift 5.10+. The build script builds and
-                ad-hoc signs <code>Seatbay.app</code>; <code>--install</code> also copies it to{" "}
+                ad-hoc signs <code>Multi Claude.app</code>; <code>--install</code> also copies it to{" "}
                 <code>~/Applications</code>.
               </p>
             </div>
             <Code
               code={`git clone ${site.repo}.git
-cd seatbay
+cd multi-claude
 ./scripts/build.sh --install   # build, sign, copy to ~/Applications`}
             />
           </div>
         </div>
       </section>
 
+      {/* Guides */}
+      <section className="section" id="guides" aria-labelledby="guides-title">
+        <div className="wrap">
+          <header className="section-head">
+            <p className="eyebrow">Guides</p>
+            <h2 id="guides-title">How-tos for Claude Desktop on a Mac</h2>
+            <p className="lede">
+              Step-by-step guides for the things people ask about most, and an honest comparison with the other
+              tools that do this.
+            </p>
+          </header>
+          <ul className="guide-cards">
+            {guides.map((g) => (
+              <li key={g.slug}>
+                <a className="card guide-card" href={guidePath(g.slug)}>
+                  <h3 className="guide-card-title">{g.short}</h3>
+                  <p>{g.description}</p>
+                  <span className="text-link">
+                    Read the guide <IconArrow className="inline-arrow" />
+                  </span>
+                </a>
+              </li>
+            ))}
+            <li>
+              <a className="card guide-card" href="/alternatives">
+                <h3 className="guide-card-title">Multi Claude vs Parall and other tools</h3>
+                <p>
+                  Parall, claude-desktop-profiles, claude-multi-desktop, claude-multiprofile, claude-fix and more: what
+                  each one does, side by side, and where the others are simpler.
+                </p>
+                <span className="text-link">
+                  See the comparison <IconArrow className="inline-arrow" />
+                </span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </section>
+
       {/* FAQ */}
-      <section className="section" id="faq" aria-labelledby="faq-title">
+      <section className="section section-soft" id="faq" aria-labelledby="faq-title">
         <div className="wrap faq-wrap">
           <header className="section-head">
             <p className="eyebrow">FAQ</p>
             <h2 id="faq-title">Questions</h2>
           </header>
-          <div className="faq">
-            {faq.map((item) => (
-              <details key={item.q}>
-                <summary>
-                  <h3>{item.q}</h3>
-                </summary>
-                <div className="faq-a">
-                  {item.a.map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
-                </div>
-              </details>
-            ))}
-          </div>
+          <FaqList items={faq} />
         </div>
       </section>
 
@@ -681,7 +726,7 @@ cd seatbay
             <Tile n={2} color="blue" label="WORK" />
             <Tile n={3} color="green" />
           </div>
-          <h2 id="cta-title">Give every account its own seat.</h2>
+          <h2 id="cta-title">Give every Claude account its own Dock icon.</h2>
           <p className="lede">Free, MIT licensed, no account and no telemetry.</p>
           <div className="btn-row">
             <a className="btn btn-light btn-lg" href={site.download}>

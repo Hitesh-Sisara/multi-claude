@@ -1,4 +1,4 @@
-// The hero illustration: two instance windows on a desktop and a Dock with numbered Seatbay tiles.
+// The hero illustration: two instance windows on a desktop and a Dock with numbered Multi Claude tiles.
 // Plain HTML and CSS, no images and no third-party artwork.
 
 export type TileColor = "violet" | "blue" | "green" | "amber" | "pink" | "teal";
@@ -87,7 +87,7 @@ export function DockScene() {
     <figure
       className="scene"
       role="img"
-      aria-label="Illustration: two Claude Desktop windows signed in to different accounts, and a macOS Dock with four Seatbay instances: 1 in violet, 2 in blue with a WORK label, 3 in green and 4 in amber with an API tag. Dots under the icons mark the instances that are running."
+      aria-label="Illustration: two Claude Desktop windows signed in to different accounts, and a macOS Dock with four Multi Claude instances: 1 in violet, 2 in blue with a WORK label, 3 in green and 4 in amber with an API tag. Dots under the icons mark the instances that are running."
     >
       <div className="scene-screen" aria-hidden="true">
         <div className="scene-glow" />

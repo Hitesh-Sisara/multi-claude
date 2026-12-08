@@ -1,12 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "seatbay-website",
+  "name": "multi-claude-website",
   "compatibility_date": "2026-11-07",
   "compatibility_flags": [
     "nodejs_compat"
   ],
   "main": "vinext/server/fetch-handler",
+  // multi-claude.sisara.in is the site; seatbay.sisara.in (the 1.0 name) only redirects to it,
+  // in proxy.ts (Next.js middleware).
   "routes": [
+    { "pattern": "multi-claude.sisara.in", "custom_domain": true },
     { "pattern": "seatbay.sisara.in", "custom_domain": true }
   ],
   "workers_dev": false,

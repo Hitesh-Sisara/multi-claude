@@ -1,4 +1,5 @@
 import { Brand } from "./Header";
+import { guidePath, guides } from "@/lib/guides";
 import { disclaimer, site } from "@/lib/site";
 
 export function Footer() {
@@ -27,6 +28,22 @@ export function Footer() {
               </li>
               <li>
                 <a href="/#faq">FAQ</a>
+              </li>
+              <li>
+                <a href="/alternatives">Alternatives</a>
+              </li>
+            </ul>
+          </nav>
+          <nav aria-label="Guides">
+            <p className="footer-h">Guides</p>
+            <ul>
+              {guides.map((g) => (
+                <li key={g.slug}>
+                  <a href={guidePath(g.slug)}>{g.short}</a>
+                </li>
+              ))}
+              <li>
+                <a href="/guides">All guides</a>
               </li>
             </ul>
           </nav>
@@ -75,7 +92,7 @@ export function Footer() {
             <a href={site.author.url} rel="author">
               {site.author.name}
             </a>
-            . Seatbay is released under the MIT licence. No cookies, no analytics.
+            . {site.name} is released under the MIT licence. No cookies, no analytics.
           </p>
         </div>
       </div>

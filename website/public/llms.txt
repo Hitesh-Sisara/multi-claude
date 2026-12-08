@@ -1,0 +1,37 @@
+# Multi Claude
+
+> Multi Claude is a free, open-source (MIT) macOS app that runs several Claude Desktop instances on one Mac at the same time. Each instance is signed in to its own Claude account, or connected to an Anthropic API key or an Anthropic-compatible gateway, and has its own coloured, numbered Dock icon. It was briefly called Seatbay (version 1.0). It is an independent project, not affiliated with, endorsed by or sponsored by Anthropic; "Claude" is a trademark of Anthropic, PBC.
+
+Current version: 1.1.0. Requirements: macOS 14 Sonoma or later, Apple silicon or Intel, Claude Desktop installed in /Applications (on the same APFS volume as the home folder). Author: Hitesh Sisara.
+
+Install: download https://github.com/Hitesh-Sisara/multi-claude/releases/latest/download/MultiClaude.zip (SHA-256 in MultiClaude.zip.sha256 on the same release), unzip, move "Multi Claude.app" to /Applications. It is ad-hoc signed and not notarized, so open it the first time with Control-click → Open (or System Settings → Privacy & Security → Open Anyway, or `xattr -dr com.apple.quarantine "/Applications/Multi Claude.app"`). Then click New Instance, choose a name, number, colour and optional label, click Create, and use Sign In… on the instance.
+
+Command line: the binary `"/Applications/Multi Claude.app/Contents/MacOS/MultiClaude"` takes flags such as `--create-instance "Claude Work" Blue 2 WORK`, `--list`, `--health`, `--backup all`, `--backup-schedule status`, `--configure-api "Claude Work" < api.json`, `--configure-s3 < s3.json`, `--update-all`. Sign in from a script: `open -a "Multi Claude" --args --sign-in "Claude Work"`. The path contains a space, so quote it.
+
+## Key facts
+
+- Each instance runs from a private APFS clone of Claude.app (never patched or re-signed) with its own `--user-data-dir`, so the regular Claude icon keeps opening the main Claude and /Applications/Claude.app is not modified.
+- Sign-in without quitting other instances: during Sign In…, Multi Claude briefly handles `claude://` links and passes the sign-in link to the instance that asked.
+- API instances: Anthropic API (blank base URL) or any Anthropic-compatible gateway, key sent as x-api-key or Authorization: Bearer, optional models and headers; Test Connection reads the model list and costs no tokens.
+- Backups of the main Claude and every instance on quit and nightly (02:00–03:00 by default, open instances included via an APFS clone), with optional upload to S3-compatible storage (AWS S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO) encrypted with AES-256-GCM (PBKDF2-HMAC-SHA256, 600,000 rounds).
+- Opt-in safe updates (signature check, backup, Claude's own installer, reopen, roll back), Health view, sleep for idle instances, copy profiles to a second Mac over SSH, bypass-permissions default for Claude Code.
+- No telemetry, no analytics, no account. Data lives in ~/Library/Application Support/MultiClaude (Seatbay 1.0 installs keep using ~/Library/Application Support/Seatbay). Nightly agent: ~/Library/LaunchAgents/com.multiclaude.backup.plist.
+
+## Pages
+
+- [Home](https://multi-claude.sisara.in/): features, how it works, install, FAQ
+- [Documentation](https://multi-claude.sisara.in/docs): install, instances, sign-in, API instances, backups and S3, nightly schedule, safe updates, health, other Mac, command-line reference, files, uninstall, troubleshooting
+- [Guides](https://multi-claude.sisara.in/guides): index of how-to guides
+- [Run multiple Claude accounts on a Mac](https://multi-claude.sisara.in/guides/run-multiple-claude-accounts-on-mac): step-by-step setup of a second account
+- [Claude Desktop with an API key or gateway](https://multi-claude.sisara.in/guides/claude-desktop-api-key-gateway): third-party inference next to a subscription
+- [Back up Claude Desktop](https://multi-claude.sisara.in/guides/back-up-claude-desktop): what to back up, by hand or automatically
+- [Claude Desktop --user-data-dir explained](https://multi-claude.sisara.in/guides/claude-desktop-user-data-dir): what `open -n --args --user-data-dir` does and its limits
+- [Alternatives](https://multi-claude.sisara.in/alternatives): comparison with Parall, claude-desktop-profiles, claude-multi-desktop, claude-multiprofile, claude-fix, DoppelDock and others
+- [Privacy](https://multi-claude.sisara.in/privacy)
+
+## Project
+
+- [Source code (GitHub)](https://github.com/Hitesh-Sisara/multi-claude)
+- [Releases](https://github.com/Hitesh-Sisara/multi-claude/releases)
+- [Issues](https://github.com/Hitesh-Sisara/multi-claude/issues)
+- [Full text of the guides for AI assistants](https://multi-claude.sisara.in/llms-full.txt)

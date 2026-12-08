@@ -3,25 +3,17 @@ import "./globals.css";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { JsonLd } from "@/components/JsonLd";
-import { websiteLd } from "@/lib/seo";
+import { keywords, websiteLd } from "@/lib/seo";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: { default: "Seatbay", template: "%s · Seatbay" },
+  title: { default: site.name, template: `%s · ${site.name}` },
   description: site.description,
-  applicationName: "Seatbay",
+  applicationName: site.name,
   authors: [{ name: site.author.name, url: site.author.url }],
   creator: site.author.name,
-  keywords: [
-    "run multiple Claude Desktop accounts on Mac",
-    "multiple Claude instances macOS",
-    "Claude Desktop multiple accounts",
-    "Claude Desktop API key gateway",
-    "backup Claude Desktop",
-    "Seatbay",
-    "Multi Claude",
-  ],
+  keywords,
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },

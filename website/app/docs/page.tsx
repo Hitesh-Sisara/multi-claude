@@ -2,13 +2,15 @@ import { Code } from "@/components/Code";
 import { JsonLd } from "@/components/JsonLd";
 import { cli, colours } from "@/lib/content";
 import { breadcrumbLd, pageMeta } from "@/lib/seo";
+import { guidePath } from "@/lib/guides";
 import { site } from "@/lib/site";
 
 export const metadata = pageMeta({
   path: "/docs",
-  title: "Docs: install Seatbay and run multiple Claude Desktop instances",
+  title: "Multi Claude docs: run multiple Claude Desktop instances on a Mac",
+  absoluteTitle: true,
   description:
-    "How to install Seatbay and run multiple Claude Desktop instances: sign-in, API keys and gateways, encrypted S3/R2 backups, safe updates and the command line.",
+    "How to install Multi Claude and run multiple Claude Desktop instances: sign-in, API keys and gateways, encrypted S3/R2 backups, safe updates and the CLI.",
 });
 
 const toc = [
@@ -28,20 +30,20 @@ const toc = [
   { id: "troubleshooting", label: "Troubleshooting" },
 ];
 
-const S = `S=${site.binary}`;
+const S = `S="${site.binary}"`;
 
 const files: [string, string][] = [
   ["~/Applications/<Name>.app", "The instance apps."],
-  ["~/Library/Application Support/Seatbay/Instances/<id>", "Each instance's data: sign-in, chats, settings. API instances use <id>-3p."],
-  ["~/Library/Application Support/Seatbay/Runtime.noindex", "The running instances' copies of Claude, and the links left after they quit."],
-  ["~/Library/Application Support/Seatbay/Snapshots", "Local backups (the last 10 per Claude)."],
-  ["~/Library/Application Support/Seatbay/PreviousClaude.noindex", "The Claude version kept for Roll Back."],
-  ["~/Library/Application Support/Seatbay/settings.json, instances.json", "Preferences and the instance list."],
-  ["~/Library/Application Support/Seatbay/secrets.json", "S3 keys and the backup passphrase (mode 0600)."],
-  ["~/Library/Application Support/Seatbay/nightly-backup.json", "The last nightly round and its result."],
-  ["~/Library/Application Support/Seatbay/Logs/launcher.log", "Launch and clean-up notes."],
-  ["~/Library/Application Support/Seatbay/Logs/backup.log", "Backup rounds."],
-  ["~/Library/LaunchAgents/in.sisara.seatbay.backup.plist", "The launchd agent that runs the nightly backup."],
+  ["~/Library/Application Support/MultiClaude/Instances/<id>", "Each instance's data: sign-in, chats, settings. API instances use <id>-3p."],
+  ["~/Library/Application Support/MultiClaude/Runtime.noindex", "The running instances' copies of Claude, and the links left after they quit."],
+  ["~/Library/Application Support/MultiClaude/Snapshots", "Local backups (the last 10 per Claude)."],
+  ["~/Library/Application Support/MultiClaude/PreviousClaude.noindex", "The Claude version kept for Roll Back."],
+  ["~/Library/Application Support/MultiClaude/settings.json, instances.json", "Preferences and the instance list."],
+  ["~/Library/Application Support/MultiClaude/secrets.json", "S3 keys and the backup passphrase (mode 0600)."],
+  ["~/Library/Application Support/MultiClaude/nightly-backup.json", "The last nightly round and its result."],
+  ["~/Library/Application Support/MultiClaude/Logs/launcher.log", "Launch and clean-up notes."],
+  ["~/Library/Application Support/MultiClaude/Logs/backup.log", "Backup rounds."],
+  [site.backupAgent, "The launchd agent that runs the nightly backup."],
 ];
 
 export default function DocsPage() {
@@ -64,10 +66,11 @@ export default function DocsPage() {
               <li aria-current="page">Docs</li>
             </ol>
           </nav>
-          <h1>Seatbay documentation</h1>
+          <h1>Multi Claude documentation</h1>
           <p className="lede">
-            Everything about running multiple Claude Desktop instances on your Mac: installing Seatbay, creating and
-            signing in instances, API keys and gateways, backups to S3 or R2, updates, and the command line.
+            Everything about running multiple Claude Desktop instances on your Mac: installing Multi Claude, creating
+            and signing in instances, API keys and gateways, backups to S3 or R2, updates, and the command line. New
+            here? Start with the <a href={guidePath("run-multiple-claude-accounts-on-mac")}>step-by-step guide</a>.
           </p>
         </div>
       </section>
@@ -106,48 +109,66 @@ export default function DocsPage() {
             <h3 id="download">Download</h3>
             <ol>
               <li>
-                Download <a href={site.download}>Seatbay.zip</a> from the{" "}
+                Download <a href={site.download}>MultiClaude.zip</a> from the{" "}
                 <a href={site.releases}>releases page</a>.
               </li>
               <li>
-                Unzip it and move <strong>Seatbay.app</strong> to <code>/Applications</code>. The nightly backup agent
-                only installs when Seatbay runs from an Applications folder.
+                Unzip it and move <strong>Multi Claude.app</strong> to <code>/Applications</code>. The nightly backup
+                agent only installs when Multi Claude runs from an Applications folder.
               </li>
             </ol>
             <p>
-              To check the download, compare the output of <code>shasum -a 256 Seatbay.zip</code> with{" "}
-              <code>Seatbay.zip.sha256</code> on the release page.
+              To check the download, compare the output of <code>shasum -a 256 MultiClaude.zip</code> with{" "}
+              <a href={site.checksum}>
+                <code>MultiClaude.zip.sha256</code>
+              </a>{" "}
+              on the release page.
             </p>
 
             <h3 id="first-open">First open</h3>
             <p>
-              Seatbay is ad-hoc signed and not notarized by Apple, so macOS refuses a plain double-click the first time.
-              Control-click (or right-click) <strong>Seatbay</strong> in Applications, choose <strong>Open</strong>, then
-              click <strong>Open</strong> in the dialog. If your macOS version shows no Open button, open{" "}
-              <strong>System Settings → Privacy &amp; Security</strong>, scroll to the message about Seatbay and click{" "}
+              Multi Claude is ad-hoc signed and not notarized by Apple, so macOS refuses a plain double-click the first
+              time. Control-click (or right-click) <strong>Multi Claude</strong> in Applications, choose{" "}
+              <strong>Open</strong>, then click <strong>Open</strong> in the dialog. If your macOS version shows no Open
+              button, open <strong>System Settings → Privacy &amp; Security</strong>, scroll to the message about Multi
+              Claude and click{" "}
               <strong>Open Anyway</strong>. You only do this once per download. In Terminal, this does the same:
             </p>
-            <Code code={`xattr -dr com.apple.quarantine /Applications/Seatbay.app`} />
+            <Code code={`xattr -dr com.apple.quarantine "${site.app}"`} />
 
             <h3 id="build-from-source">Build from source</h3>
             <p>You need Xcode 16 or later, or its command-line tools with Swift 5.10+.</p>
             <Code
               code={`git clone ${site.repo}.git
-cd seatbay
+cd multi-claude
 ./scripts/build.sh --install   # build, sign, copy to ~/Applications
 swift test                     # run the unit tests`}
             />
             <p>
-              To update Seatbay, download the new release (or pull and build again) and replace Seatbay.app. Seatbay
-              rebuilds the instance apps after it is updated, so macOS may ask for some privacy permissions again.
+              To update Multi Claude, download the new release (or pull and build again) and replace Multi Claude.app.
+              Multi Claude rebuilds the instance apps after it is updated, so macOS may ask for some privacy permissions
+              again.
             </p>
 
-            <h3 id="upgrading-from-multi-claude">Upgrading from Multi Claude</h3>
+            <h3 id="upgrading-from-seatbay">Upgrading from Seatbay 1.0</h3>
             <p>
-              Seatbay was called Multi Claude before its first public release. Installs from that time keep their data in{" "}
-              <code>~/Library/Application Support/MultiClaude</code>. Seatbay finds it, rebuilds the instance apps with the
-              new launcher, replaces the old backup agent and keeps uploading to the same S3 folder. Delete the old{" "}
-              <code>Multi Claude.app</code> after installing Seatbay.
+              Version 1.0 was released as <strong>Seatbay</strong>; from 1.1 the app is called Multi Claude. Install
+              Multi Claude and open it, and a Seatbay install is picked up automatically:
+            </p>
+            <ul>
+              <li>
+                its data in <code>~/Library/Application Support/Seatbay</code> (instances, backups, settings) keeps
+                being used where it is;
+              </li>
+              <li>the instance apps in <code>~/Applications</code> are rebuilt with the new launcher;</li>
+              <li>
+                the old <code>in.sisara.seatbay.backup</code> launchd agent is replaced by{" "}
+                <code>com.multiclaude.backup</code>.
+              </li>
+            </ul>
+            <p>
+              Then delete <code>Seatbay.app</code>. Installs from before Seatbay, which already use{" "}
+              <code>~/Library/Application Support/MultiClaude</code>, need nothing at all.
             </p>
           </section>
 
@@ -155,7 +176,7 @@ swift test                     # run the unit tests`}
           <section aria-labelledby="create-instances">
             <h2 id="create-instances">Create instances</h2>
             <p>
-              Open Seatbay and click <strong>New Instance</strong>. Choose:
+              Open Multi Claude and click <strong>New Instance</strong>. Choose:
             </p>
             <ul>
               <li>
@@ -177,8 +198,8 @@ swift test                     # run the unit tests`}
               </li>
             </ul>
             <p>
-              Click <strong>Create</strong>. Seatbay writes <code>~/Applications/Claude Work.app</code>, about 200 KB. Open
-              it from Seatbay, Spotlight, Raycast, Alfred or Finder, or drag it to the Dock.
+              Click <strong>Create</strong>. Multi Claude writes <code>~/Applications/Claude Work.app</code>, about 200 KB.
+              Open it from Multi Claude, Spotlight, Raycast, Alfred or Finder, or drag it to the Dock.
             </p>
             <div className="callout">
               <p>
@@ -203,15 +224,16 @@ swift test                     # run the unit tests`}
             </p>
             <p>
               Google and email sign-in finish with the browser opening a <code>claude://</code> link, which macOS would
-              normally hand to your main Claude. During Sign In…, Seatbay briefly becomes the <code>claude://</code>{" "}
+              normally hand to your main Claude. During Sign In…, Multi Claude briefly becomes the{" "}
+              <code>claude://</code>{" "}
               handler, sends the link straight to the chosen instance as a standard “open URL” Apple Event, and then gives
               the link type back to Claude.
             </p>
             <p>
-              The first time, macOS asks whether <strong>Seatbay</strong> may control <strong>Claude</strong>. Allow it,
-              or the link can't be delivered. From a script:
+              The first time, macOS asks whether <strong>Multi Claude</strong> may control <strong>Claude</strong>. Allow
+              it, or the link can't be delivered. From a script:
             </p>
-            <Code code={`open -a Seatbay --args --sign-in "Claude Work"`} />
+            <Code code={`open -a "Multi Claude" --args --sign-in "Claude Work"`} />
           </section>
 
           {/* API */}
@@ -242,7 +264,7 @@ swift test                     # run the unit tests`}
             <h3 id="api-how">How it's stored</h3>
             <p>
               Claude reads third-party settings from <code>configLibrary/</code> in a data folder whose name ends in{" "}
-              <code>-3p</code>, so an API instance's data lives in <code>Instances/&lt;id&gt;-3p</code>. Seatbay writes
+              <code>-3p</code>, so an API instance's data lives in <code>Instances/&lt;id&gt;-3p</code>. Multi Claude writes
               the entry the way Claude's own setup window does. The first time the instance starts, Claude seals the key
               with a key held in the macOS keychain.
             </p>
@@ -273,7 +295,7 @@ swift test                     # run the unit tests`}
               <p>
                 <strong>Sealed keys stay on this Mac.</strong> After Claude seals a key, it only works with this Mac's
                 keychain. A backup restored on another Mac needs the key entered again, and copying profiles never copies
-                API settings. To test a sealed key from Seatbay, type it again.
+                API settings. To test a sealed key from Multi Claude, type it again.
               </p>
             </div>
           </section>
@@ -302,7 +324,7 @@ swift test                     # run the unit tests`}
               </li>
             </ul>
             <p>
-              Backups are kept in <code>~/Library/Application Support/Seatbay/Snapshots</code>, the last 10 per Claude.
+              Backups are kept in <code>~/Library/Application Support/MultiClaude/Snapshots</code>, the last 10 per Claude.
             </p>
             <h3 id="restore">Restore</h3>
             <p>
@@ -326,7 +348,7 @@ swift test                     # run the unit tests`}
             <ol>
               <li>Create a bucket, and an access key that can read, write, list and delete in it.</li>
               <li>
-                In Seatbay's <strong>Backups</strong> tab, enter the endpoint, region, bucket, prefix, access key, secret
+                In Multi Claude's <strong>Backups</strong> tab, enter the endpoint, region, bucket, prefix, access key, secret
                 and a passphrase (typed twice).
               </li>
               <li>Test the connection. It writes, reads, lists and deletes a small test object.</li>
@@ -399,7 +421,7 @@ swift test                     # run the unit tests`}
   "endpoint": "https://<account-id>.r2.cloudflarestorage.com",
   "region": "auto",
   "bucket": "my-claude-backups",
-  "prefix": "seatbay",
+  "prefix": "multiclaude",
   "accessKeyID": "…",
   "secretAccessKey": "…",
   "passphrase": "a long passphrase you keep elsewhere"
@@ -415,7 +437,7 @@ swift test                     # run the unit tests`}
               <p>
                 <strong>Keep the passphrase somewhere safe.</strong> Without it, uploaded backups can't be decrypted. The
                 access key and passphrase are stored in <code>secrets.json</code>, a <code>0600</code> file next to
-                Seatbay's settings, not in the Keychain. A backup contains sign-in data: treat the Snapshots folder and the bucket like passwords.
+                Multi Claude's settings, not in the Keychain. A backup contains sign-in data: treat the Snapshots folder and the bucket like passwords.
               </p>
             </div>
           </section>
@@ -424,7 +446,7 @@ swift test                     # run the unit tests`}
           <section aria-labelledby="nightly-schedule">
             <h2 id="nightly-schedule">Nightly schedule</h2>
             <p>
-              Seatbay asks once whether to turn nightly backups on. Then, between 2 and 3 AM (you can pick the hour), every
+              Multi Claude asks once whether to turn nightly backups on. Then, between 2 and 3 AM (you can pick the hour), every
               Claude that changed since its last backup is backed up,
               including the ones that are open: their folder is cloned first, which takes a fraction of a second, and the
               clone is archived, so nothing is closed or interrupted. Then every backup that isn't in S3 yet is uploaded,
@@ -432,15 +454,15 @@ swift test                     # run the unit tests`}
             </p>
             <ul>
               <li>
-                A launchd agent, <code>~/Library/LaunchAgents/in.sisara.seatbay.backup.plist</code>, runs the round, so
-                Seatbay doesn't have to be open. The first time it's installed, macOS shows a “Background Items Added”
+                A launchd agent, <code>{site.backupAgent}</code>, runs the round, so Multi Claude doesn't have to be
+                open. The first time it's installed, macOS shows a “Background Items Added”
                 notice.
               </li>
               <li>
                 If the Mac was asleep or off at night, or the round failed (no network, say), it runs as soon as the Mac is
                 awake and is retried every 30 minutes until it succeeds. macOS doesn't wake a sleeping Mac for it.
               </li>
-              <li>Seatbay warns you when no round has completed for 36 hours.</li>
+              <li>Multi Claude warns you when no round has completed for 36 hours.</li>
             </ul>
             <Code
               code={`${S}
@@ -503,7 +525,7 @@ swift test                     # run the unit tests`}
           <section aria-labelledby="other-mac">
             <h2 id="other-mac">Another Mac</h2>
             <p>
-              <strong>Other Mac</strong> installs Seatbay on a second Mac over SSH (key-based, it never prompts for a
+              <strong>Other Mac</strong> installs Multi Claude on a second Mac over SSH (key-based, it never prompts for a
               password) and copies your profiles there: names, colours, numbers and labels. Data, sign-ins and API settings
               are not copied, so you sign in on that Mac yourself. Claude Desktop must already be installed there.
             </p>
@@ -525,9 +547,10 @@ swift test                     # run the unit tests`}
               terminal <code>claude</code> CLI. Running apps pick it up for their next new session.
             </p>
             <p>
-              The edit keeps every other setting and the file's key order, and before its first edit Seatbay saves a
-              one-time copy as <code>settings.json.seatbay-backup</code>. Each Claude app also has its own{" "}
-              <strong>Settings → Claude Code → Allow bypass permissions mode</strong>, stored per account. Seatbay never
+              The edit keeps every other setting and the file's key order, and before its first edit Multi Claude saves a
+              one-time copy as <code>settings.json.multiclaude-backup</code>. Each Claude app also has its own{" "}
+              <strong>Settings → Claude Code → Allow bypass permissions mode</strong>, stored per account. Multi Claude
+              never
               flips that security switch for you: turn it on once in each instance, for each account.
             </p>
             <Code code={`"$S" --bypass-default on   # or off / status`} />
@@ -566,7 +589,7 @@ swift test                     # run the unit tests`}
               </div>
             ))}
             <h3 id="cli-sign-in">Sign in</h3>
-            <Code code={`open -a Seatbay --args --sign-in "Claude Work"`} />
+            <Code code={`open -a "Multi Claude" --args --sign-in "Claude Work"`} />
           </section>
 
           {/* Files */}
@@ -594,9 +617,9 @@ swift test                     # run the unit tests`}
             </div>
             <p>
               Your main Claude keeps using <code>~/Library/Application Support/Claude</code> (or <code>Claude-3p</code> when
-              it's set up with an API key); Seatbay never changes it. Instances write their logs to the same{" "}
-              <code>~/Library/Logs/Claude</code> as the main app. Installs from before the rename keep using{" "}
-              <code>~/Library/Application Support/MultiClaude</code> instead of <code>Seatbay</code>.
+              it's set up with an API key); Multi Claude never changes it. Instances write their logs to the same{" "}
+              <code>~/Library/Logs/Claude</code> as the main app. Installs upgraded from Seatbay 1.0 keep using{" "}
+              <code>~/Library/Application Support/Seatbay</code> instead of <code>MultiClaude</code>.
             </p>
           </section>
 
@@ -605,19 +628,19 @@ swift test                     # run the unit tests`}
             <h2 id="uninstall">Uninstall</h2>
             <ol>
               <li>
-                In Seatbay, turn off nightly backups, or run this. Either way removes the launchd agent:
-                <Code code={`${site.binary} --backup-schedule off`} />
+                In Multi Claude, turn off nightly backups, or run this. Either way removes the launchd agent:
+                <Code code={`"${site.binary}" --backup-schedule off`} />
               </li>
               <li>
                 Delete the instances with <strong>⋯ → Delete…</strong> (choose whether to keep their data), or delete their
                 apps from <code>~/Applications</code>.
               </li>
               <li>
-                Quit Seatbay and move <strong>Seatbay.app</strong> to the Trash.
+                Quit Multi Claude and move <strong>Multi Claude.app</strong> to the Trash.
               </li>
               <li>
-                To remove everything, also delete <code>~/Library/Application Support/Seatbay</code> (or{" "}
-                <code>MultiClaude</code> on installs from before the rename). That is every instance's data and the local
+                To remove everything, also delete <code>~/Library/Application Support/MultiClaude</code> (or{" "}
+                <code>Seatbay</code> on installs upgraded from Seatbay 1.0). That is every instance's data and the local
                 backups, so keep any backup you may still need.
               </li>
             </ol>
@@ -639,7 +662,7 @@ swift test                     # run the unit tests`}
               <dt>After a power loss, an instance opens with my main profile.</dt>
               <dd>
                 The clean-up helper couldn't run, and macOS reopened the leftover copy without the instance's data folder.
-                While Seatbay is open, it closes such a stray copy and opens the instance properly. Otherwise, quit that
+                While Multi Claude is open, it closes such a stray copy and opens the instance properly. Otherwise, quit that
                 window and open the instance from its own icon.
               </dd>
               <dt>“Check for Updates…” in an instance reports an error.</dt>
@@ -651,8 +674,8 @@ swift test                     # run the unit tests`}
               </dd>
               <dt>macOS asks for microphone, folder or Automation access again.</dt>
               <dd>
-                Privacy permissions may be asked per instance. Instance apps are ad-hoc signed, so when Seatbay rebuilds one
-                (after an icon change or a Seatbay update) macOS can ask again.
+                Privacy permissions may be asked per instance. Instance apps are ad-hoc signed, so when Multi Claude
+                rebuilds one (after an icon change or a Multi Claude update) macOS can ask again.
               </dd>
               <dt>Claude.app is on a different disk.</dt>
               <dd>
@@ -672,7 +695,7 @@ swift test                     # run the unit tests`}
               <dt>Where are the logs?</dt>
               <dd>
                 Launch and clean-up notes are in <code>Logs/launcher.log</code> and backup rounds in{" "}
-                <code>Logs/backup.log</code>, both under <code>~/Library/Application Support/Seatbay</code>.
+                <code>Logs/backup.log</code>, both under <code>~/Library/Application Support/MultiClaude</code>.
               </dd>
             </dl>
             <p>

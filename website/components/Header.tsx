@@ -3,9 +3,9 @@ import { nav, site } from "@/lib/site";
 
 export function Brand() {
   return (
-    <a href="/" className="brand" aria-label="Seatbay home">
-      <img src="/seatbay-mark.svg" alt="" width="46" height="21" className="brand-mark" />
-      <span className="brand-word">Seatbay</span>
+    <a href="/" className="brand" aria-label={`${site.name} home`}>
+      <img src="/multi-claude-mark.svg" alt="" width="46" height="21" className="brand-mark" />
+      <span className="brand-word">{site.name}</span>
     </a>
   );
 }
@@ -23,7 +23,7 @@ export function Header() {
           ))}
         </nav>
         <div className="header-actions">
-          <a className="icon-link" href={site.repo} aria-label="Seatbay on GitHub">
+          <a className="icon-link" href={site.repo} aria-label={`${site.name} on GitHub`}>
             <IconGitHub />
           </a>
           <a className="btn btn-light btn-sm header-download" href={site.download}>
