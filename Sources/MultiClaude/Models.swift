@@ -34,11 +34,22 @@ struct Instance: Codable, Identifiable, Hashable {
         if trimmed.isEmpty { return "Give this instance a name." }
         if trimmed.caseInsensitiveCompare("Claude") == .orderedSame { return "“Claude” is the main app's name. Try “Claude Work”." }
         if trimmed.count > 60 { return "Use a name of up to 60 characters." }
+        if trimmed.unicodeScalars.contains(where: breaksLine) { return "Put the name on one line, without line breaks or tabs." }
         return nil
     }
 
+    /// Line breaks, tabs and other control characters. Claude can't start from an app path with a line
+    /// break in it. (`CharacterSet.controlCharacters` also has the joiners inside emoji, which are fine.)
+    private static func breaksLine(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .control, .lineSeparator, .paragraphSeparator: return true
+        default: return false
+        }
+    }
+
     static func fileSafe(_ name: String) -> String {
-        let cleaned = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+        let oneLine = name.unicodeScalars.split(whereSeparator: breaksLine).map { String($0) }.joined(separator: " ")
+        let cleaned = oneLine.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return cleaned.isEmpty ? "Claude Instance" : cleaned
     }
