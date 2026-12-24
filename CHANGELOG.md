@@ -6,6 +6,11 @@ All notable changes to Multi Claude are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- An instance name with a line break in it (easy to paste by accident) made Claude stop at startup with
+  "A JavaScript error occurred in the main process". Such names are now refused, and an instance that
+  already has one gets an app name without line breaks.
+
 ## [1.1.0] - 2026-12-08
 
 ### Changed

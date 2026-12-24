@@ -26,6 +26,19 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(Instance.fileSafe("   "), "Claude Instance")
     }
 
+    /// A name pasted twice, with line breaks between, made an app path that Claude can't start from.
+    func testNamesWithLineBreaksAreRefused() {
+        for name in ["me@example.com\n\nme@example.com", "a\r\nb", "a\tb", "a\u{2028}b", "a\u{2029}b", "a\u{0}b"] {
+            XCTAssertNotNil(Instance.nameProblem(name), name.debugDescription)
+        }
+        XCTAssertNil(Instance.nameProblem("me@example.com\n"))   // trimmed when it's saved
+        XCTAssertNil(Instance.nameProblem("Zoë’s Claude 👩‍💻"))
+        XCTAssertEqual(Instance.fileSafe("me@example.com\n\nme@example.com"), "me@example.com me@example.com")
+        XCTAssertEqual(Instance.fileSafe("a\r\nb\u{2028}c"), "a b c")
+        XCTAssertEqual(Instance.fileSafe("Zoë’s Claude 👩‍💻"), "Zoë’s Claude 👩‍💻")
+        XCTAssertEqual(Instance.fileSafe("a  b"), "a  b")   // names that already worked keep their file name
+    }
+
     func testMainRestoreGoesBackToItsOwnKindOfFolder() {
         let main = ClaudeTarget(id: ClaudeTarget.mainID, name: "Claude (main)", number: 1, colorName: nil,
                                 dataDir: URL(fileURLWithPath: "/Users/x/Library/Application Support/Claude"), instance: nil)
