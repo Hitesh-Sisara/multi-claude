@@ -1,8 +1,8 @@
-// mc-launcher — the executable inside every generated "Claude <Name>.app".
+// mc-launcher — the executable inside every generated instance app.
 //
-// LaunchServices starts this tiny program. It makes a private copy-on-write clone of the installed,
-// Anthropic-signed Claude.app, gives the clone this instance's coloured icon, and `exec`s the
-// clone's Claude binary with `--user-data-dir=<instance folder>`.
+// LaunchServices starts this tiny program. It makes a private copy-on-write clone of the installed
+// Claude.app or ChatGPT.app, gives the clone this instance's coloured icon, and `exec`s the clone's
+// binary with `--user-data-dir=<instance folder>`. ChatGPT instances also get a private CODEX_HOME.
 //
 // Why a clone: macOS identifies a running app by the path of the bundle it runs from. If every
 // instance ran /Applications/Claude.app directly, macOS would treat them all as "the Claude in
@@ -10,7 +10,7 @@
 // opening your main Claude. Running from its own path makes each instance its own app.
 //
 // The clone is an APFS clone (instant, no extra disk space), is never patched or re-signed (so its
-// code signature and keychain access are Claude's own), is made fresh on every launch (so it is
+// code signature and keychain access are the app's own), is made fresh on every launch (so it is
 // always the installed version) and is retired when the instance quits by a detached copy of this
 // program running in `--reap` mode, which leaves a link to this app at the clone's path.
 //
@@ -125,7 +125,8 @@ let info = Bundle.main.infoDictionary ?? [:]
 // the clone's path (a Dock tile kept from the last run, windows reopened at login); that link is
 // replaced below, so nothing may depend on the path we were started through.
 let wrapperURL = URL(fileURLWithPath: MC.realPath(Bundle.main.bundlePath), isDirectory: true)
-let instanceName = (info["CFBundleDisplayName"] as? String) ?? "Claude instance"
+let app = InstanceApp(rawValue: (info[MC.infoKeyApp] as? String) ?? "") ?? .claude
+let instanceName = (info["CFBundleDisplayName"] as? String) ?? "\(app.displayName) instance"
 
 guard let rawDataDir = info[MC.infoKeyDataDir] as? String, !rawDataDir.isEmpty else {
     showAlertAndExit("\(instanceName) is damaged",
@@ -134,24 +135,26 @@ guard let rawDataDir = info[MC.infoKeyDataDir] as? String, !rawDataDir.isEmpty e
 let dataDir = MC.normalize(rawDataDir)
 let instanceID = (info[MC.infoKeyInstanceID] as? String) ?? ""
 
-// Locate Claude.app: configured path first, then wherever LaunchServices knows it by bundle id.
-var claudeAppURL = URL(fileURLWithPath: (info[MC.infoKeyTargetApp] as? String) ?? MC.defaultClaudeAppPath)
-if !FileManager.default.fileExists(atPath: claudeAppURL.path) {
-    if let found = NSWorkspace.shared.urlForApplication(withBundleIdentifier: MC.claudeBundleID) {
-        claudeAppURL = found
+// Locate the installed app: configured path first, then wherever LaunchServices knows it by bundle id.
+var appURL = URL(fileURLWithPath: (info[MC.infoKeyTargetApp] as? String) ?? app.defaultAppPath)
+if !FileManager.default.fileExists(atPath: appURL.path) {
+    if let found = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleIdentifier) {
+        appURL = found
     } else {
-        showAlertAndExit("Claude is not installed",
-                         "\(instanceName) runs your installed Claude app, but Claude.app could not be found. Install Claude from claude.ai/download and try again.")
+        let install = app == .claude ? "Install Claude from claude.ai/download and try again."
+                                     : "Install ChatGPT from openai.com/chatgpt/download and try again."
+        showAlertAndExit("\(app.displayName) is not installed",
+                         "\(instanceName) runs your installed \(app.displayName) app, but it could not be found. \(install)")
     }
 }
-guard let executableURL = Bundle(url: claudeAppURL)?.executableURL,
+guard let executableURL = Bundle(url: appURL)?.executableURL,
       FileManager.default.isExecutableFile(atPath: executableURL.path) else {
-    showAlertAndExit("Claude could not be started", "No executable was found inside \(claudeAppURL.path).")
+    showAlertAndExit("\(app.displayName) could not be started", "No executable was found inside \(appURL.path).")
 }
 
 /// Already running? Bring it forward instead of launching a duplicate on the same data folder.
 func activateIfRunning() {
-    guard let running = ProcessInspector.claudeProcesses(executablePath: executableURL.path)
+    guard let running = ProcessInspector.appProcesses(executablePath: executableURL.path)
         .first(where: { $0.dataDir == dataDir }) else { return }
     // A "reopen" event shows a window even if the user closed them all (same as clicking the Dock icon).
     let reopen = NSAppleEventDescriptor.appleEvent(
@@ -177,9 +180,9 @@ if !instanceID.isEmpty {
     }
     activateIfRunning()
     // Something may still run from the clone left by the last run:
-    //  - Claude restarting itself (app.relaunch): wait for it, then bring it forward;
+    //  - the app restarting itself (app.relaunch): wait for it, then bring it forward;
     //  - a bare copy started without this instance's data folder (macOS reopening it after a crash,
-    //    say), which would show the regular Claude's account under this icon: ask it to quit.
+    //    say), which would show the main account under this icon: ask it to quit.
     let name = executableURL.lastPathComponent
     var asked: Set<pid_t> = []
     for _ in 0..<100 {
@@ -190,7 +193,7 @@ if !instanceID.isEmpty {
             guard let args = ProcessInspector.arguments(of: process.pid) else { continue }
             if ProcessInspector.dataDir(fromArguments: args) == nil, !args.contains(where: { $0.hasPrefix("--type=") }) {
                 asked.insert(process.pid)
-                log("\(instanceName): closing a copy of Claude that was started without this instance's data folder (pid \(process.pid))")
+                log("\(instanceName): closing a copy of \(app.displayName) that was started without this instance's data folder (pid \(process.pid))")
                 kill(process.pid, SIGTERM)
             }
         }
@@ -202,11 +205,15 @@ if !instanceID.isEmpty {
 do {
     try FileManager.default.createDirectory(atPath: dataDir, withIntermediateDirectories: true,
                                             attributes: [.posixPermissions: 0o700])
+    if app.hasSeparateCodexHome, let codexHome = info[MC.infoKeyCodexHome] as? String {
+        try FileManager.default.createDirectory(atPath: codexHome, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+    }
 } catch {
     showAlertAndExit("\(instanceName) could not start", "Could not create its data folder at \(dataDir): \(error.localizedDescription)")
 }
 
-/// Clones Claude.app for this instance. Returns the clone, or nil when cloning isn't possible
+/// Clones the installed app for this instance. Returns the clone, or nil when cloning isn't possible
 /// (not an APFS volume, another volume, or the old clone can't be replaced).
 func makeClone() -> URL? {
     guard !instanceID.isEmpty else { return nil }
@@ -214,12 +221,12 @@ func makeClone() -> URL? {
     let dir = MC.runtimeDir(instanceID: instanceID)
     do {
         try fm.createDirectory(at: MC.runtimeRoot, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        // Clones only cost nothing on a copy-on-write volume shared with Claude.app.
-        let source = try claudeAppURL.resourceValues(forKeys: [.volumeSupportsFileCloningKey, .volumeIdentifierKey])
+        // Clones only cost nothing on a copy-on-write volume shared with the installed app.
+        let source = try appURL.resourceValues(forKeys: [.volumeSupportsFileCloningKey, .volumeIdentifierKey])
         let target = try MC.runtimeRoot.resourceValues(forKeys: [.volumeIdentifierKey])
         guard source.volumeSupportsFileCloning == true,
               let a = source.volumeIdentifier, let b = target.volumeIdentifier, a.isEqual(b) else {
-            log("\(instanceName): Claude.app can't be cloned here (different or non-APFS volume); running it directly")
+            log("\(instanceName): \(app.displayName) can't be cloned here (different or non-APFS volume); running it directly")
             return nil
         }
         // Whatever is there goes: a clone left by a crash is moved aside (the clean-up helper deletes
@@ -230,10 +237,10 @@ func makeClone() -> URL? {
         guard RuntimeFiles.removeTree(dir.path) else { return nil }
         try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let clone = dir.appendingPathComponent(wrapperURL.lastPathComponent)
-        try fm.copyItem(at: claudeAppURL, to: clone)   // APFS clone: instant, shares disk blocks
+        try fm.copyItem(at: appURL, to: clone)   // APFS clone: instant, shares disk blocks
         return clone
     } catch {
-        log("\(instanceName): could not clone Claude.app: \(error.localizedDescription); running it directly")
+        log("\(instanceName): could not clone \(app.displayName): \(error.localizedDescription); running it directly")
         return nil
     }
 }
@@ -250,20 +257,27 @@ if let clone = makeClone(), let cloneExecutable = Bundle(url: clone)?.executable
         }
     }
     launchURL = cloneExecutable
-    // Only the installed Claude updates itself. An instance must never download an update for its
-    // clone or "relaunch to update" (Squirrel honours this switch).
-    setenv("DISABLE_UPDATE_CHECK", "1", 1)
+    // Only the installed app updates itself. An instance must never update its clone or relaunch to
+    // update. Claude uses DISABLE_UPDATE_CHECK; ChatGPT uses CODEX_SPARKLE_ENABLED.
+    if app == .claude { setenv("DISABLE_UPDATE_CHECK", "1", 1) }
+    if app == .chatgpt { setenv("CODEX_SPARKLE_ENABLED", "false", 1) }
     Reaper.spawn(watching: getpid(), instanceID: instanceID, wrapper: wrapperURL.path,
                  executableName: executableURL.lastPathComponent)
-    log("\(instanceName): starting from clone (\(Int(Date().timeIntervalSince(started) * 1000)) ms to prepare)")
+    log("\(instanceName): starting \(app.displayName) from clone (\(Int(Date().timeIntervalSince(started) * 1000)) ms to prepare)")
 }
 
-var arguments = [launchURL.path, MC.dataDirSwitch + dataDir]
+if app.hasSeparateCodexHome, let codexHome = info[MC.infoKeyCodexHome] as? String {
+    setenv("CODEX_HOME", codexHome, 1)
+    // This also tells ChatGPT's single-instance handling to treat the clone as its own app.
+    setenv("CODEX_ELECTRON_USER_DATA_PATH", dataDir, 1)
+}
+
+var arguments = [launchURL.path, app.dataDirSwitch + dataDir]
 arguments += (info[MC.infoKeyExtraArgs] as? [String]) ?? []
 // Forward anything we were started with (except the legacy process-serial-number flag).
 arguments += CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-psn_") }
 
-func execClaude(_ path: String) {
+func execApp(_ path: String) {
     var argv = arguments
     argv[0] = path
     let cArguments: [UnsafeMutablePointer<CChar>?] = argv.map { strdup($0) } + [nil]
@@ -271,11 +285,11 @@ func execClaude(_ path: String) {
     cArguments.forEach { free($0) }
 }
 
-execClaude(launchURL.path)
+execApp(launchURL.path)
 if launchURL != executableURL {
-    log("\(instanceName): the clone would not start (\(String(cString: strerror(errno)))); running Claude.app directly")
+    log("\(instanceName): the clone would not start (\(String(cString: strerror(errno)))); running \(app.displayName) directly")
     unsetenv("DISABLE_UPDATE_CHECK")
-    execClaude(executableURL.path)
+    execApp(executableURL.path)
 }
 
 // Only reached if exec failed.

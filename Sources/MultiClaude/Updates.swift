@@ -163,7 +163,7 @@ final class UpdateCoordinator: ObservableObject {
         // 2. Remember what is open.
         let subset = only
         let targets = subset ?? store.allTargets
-        guard let exe = Snapshots.claudeExecutable else { fail(BuildError.claudeMissing.localizedDescription); return }
+        guard let exe = Snapshots.claudeExecutable else { fail(BuildError.appMissing(.claude).localizedDescription); return }
         let open = targets.filter { $0.runningPID(claudeExecutable: exe) != nil }
         step("Closing \(open.count) open Claude\(open.count == 1 ? "" : "s")…")
 
