@@ -220,7 +220,8 @@ extension InstanceStore {
 
     /// Creates a new instance from a backup (e.g. one made on another Mac, or of an instance you deleted).
     func restoreAsNewInstance(archive: URL, info: SnapshotInfo, name: String) async {
-        guard let base = baseIcon else { return }
+        let app: InstanceApp = info.usesAPI == true ? .claude : .claude   // backups are Claude by default
+        guard let base = baseIcon(for: app) else { return }
         reloadIfChangedOnDisk()
         let id = UUID()
         let number = max(1, instances.map(\.number).max() ?? 1) + 1

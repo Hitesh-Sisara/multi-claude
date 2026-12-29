@@ -5,14 +5,17 @@ import Foundation
 import MultiClaudeCore
 
 enum BuildError: LocalizedError {
-    case launcherMissing, claudeMissing, iconFailed
+    case launcherMissing, appMissing(InstanceApp), iconFailed
     case nameTaken(String)
 
     var errorDescription: String? {
         switch self {
         case .launcherMissing: return "The launcher is missing from Multi Claude.app. Rebuild Multi Claude with scripts/build.sh."
-        case .claudeMissing: return "Claude.app was not found. Install Claude Desktop from claude.ai/download first."
-        case .iconFailed: return "Could not read Claude's icon."
+        case .appMissing(let app):
+            return app == .claude
+                ? "Claude.app was not found. Install Claude Desktop from claude.ai/download first."
+                : "ChatGPT.app was not found. Install ChatGPT Desktop first."
+        case .iconFailed: return "Could not read the app's icon."
         case .nameTaken(let path): return "Something else already exists at \(path). Pick a different name."
         }
     }
@@ -22,21 +25,26 @@ enum BuildError: LocalizedError {
 ///
 ///     ~/Applications/<Name>.app
 ///       Contents/Info.plist          own name + bundle id + icon; MCDataDir/MCTargetApp keys
-///       Contents/MacOS/launcher      mc-launcher (starts a private clone of Claude with --user-data-dir)
+///       Contents/MacOS/launcher      mc-launcher (starts a private clone with --user-data-dir)
 ///       Contents/Resources/AppIcon.icns
 ///
-/// Claude.app itself is never touched. While an instance runs, its clone of Claude.app lives in
+/// The installed app itself is never touched. While an instance runs, its clone lives in
 /// ~/Library/Application Support/MultiClaude/Runtime.noindex/<instance id>/ (see the launcher).
 enum AppBuilder {
     static var embeddedLauncherURL: URL? {
         Bundle.main.url(forResource: "mc-launcher", withExtension: nil)
     }
 
-    static var claudeAppURL: URL? {
-        let standard = URL(fileURLWithPath: MC.defaultClaudeAppPath)
-        if FileManager.default.fileExists(atPath: standard.path) { return standard }
-        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: MC.claudeBundleID)
+    /// Finds an installed app by bundle id, falling back to its standard /Applications path.
+    static func appURL(_ app: InstanceApp) -> URL? {
+        if let found = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleIdentifier) {
+            return found
+        }
+        let standard = URL(fileURLWithPath: app.defaultAppPath)
+        return FileManager.default.fileExists(atPath: standard.path) ? standard : nil
     }
+
+    static var claudeAppURL: URL? { appURL(.claude) }
 
     static var embeddedLauncherHash: String? {
         guard let url = embeddedLauncherURL, let data = try? Data(contentsOf: url) else { return nil }
@@ -59,12 +67,14 @@ enum AppBuilder {
         guard let info = NSDictionary(contentsOf: plistURL) else { return false }
         return (info["MCLauncherHash"] as? String) == embeddedLauncherHash
             && (info[MC.infoKeyDataDir] as? String) == instance.dataDir
+            && (info[MC.infoKeyApp] as? String) == instance.app.rawValue
+            && (info[MC.infoKeyCodexHome] as? String) == instance.codexHomeDir?.path
             && FileManager.default.isExecutableFile(atPath: instance.appURL.appendingPathComponent("Contents/MacOS/launcher").path)
     }
 
     static func build(_ instance: Instance, baseIcon: CGImage) throws {
         guard let launcher = embeddedLauncherURL else { throw BuildError.launcherMissing }
-        guard let claude = claudeAppURL else { throw BuildError.claudeMissing }
+        guard let installed = appURL(instance.app) else { throw BuildError.appMissing(instance.app) }
         let fm = FileManager.default
         let app = instance.appURL
         if fm.fileExists(atPath: app.path), !isInstanceApp(app, id: instance.id) {
@@ -98,19 +108,22 @@ enum AppBuilder {
             "LSMinimumSystemVersion": "13.0",
             "LSApplicationCategoryType": "public.app-category.productivity",
             "NSHighResolutionCapable": true,
-            "NSAppleEventsUsageDescription": "Brings this Claude instance's window to the front when you open it again.",
+            "NSAppleEventsUsageDescription": "Brings this \(instance.app.displayName) instance's window to the front when you open it again.",
             MC.infoKeyInstanceID: instance.id.uuidString,
+            MC.infoKeyApp: instance.app.rawValue,
             MC.infoKeyDataDir: instance.dataDir,
-            MC.infoKeyTargetApp: claude.path,
+            MC.infoKeyTargetApp: installed.path,
+            MC.infoKeyCodexHome: instance.codexHomeDir?.path ?? "",
             "MCLauncherHash": embeddedLauncherHash ?? "",
             "MCInstanceNumber": instance.number,
         ]
-        // Claude sets a few environment variables through its own Info.plist; LaunchServices applies
+        // The app sets a few environment variables through its own Info.plist; LaunchServices applies
         // them to whatever app it launches, which is now our bundle, so carry them over.
-        if let claudeInfo = NSDictionary(contentsOf: claude.appendingPathComponent("Contents/Info.plist")),
-           let env = claudeInfo["LSEnvironment"] {
+        if let appInfo = NSDictionary(contentsOf: installed.appendingPathComponent("Contents/Info.plist")),
+           let env = appInfo["LSEnvironment"] {
             plist["LSEnvironment"] = env
         }
+        plist = plist.compactMapValues { $0 }
         let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         try data.write(to: contents.appendingPathComponent("Info.plist"), options: .atomic)
         try Data("APPL????".utf8).write(to: contents.appendingPathComponent("PkgInfo"))

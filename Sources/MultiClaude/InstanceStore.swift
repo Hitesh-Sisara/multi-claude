@@ -8,6 +8,7 @@ final class InstanceStore: ObservableObject {
     @Published var instances: [Instance] = []
     @Published private(set) var runningPIDs: [UUID: pid_t] = [:]
     @Published private(set) var mainClaudePID: pid_t?
+    @Published private(set) var mainChatGPTPID: pid_t?
     /// Instances still running straight from the installed Claude.app (opened before every instance
     /// got its own copy of it). Until they are restarted, macOS can't tell them from the regular Claude.
     @Published private(set) var sharingClaudeApp: Set<UUID> = []
@@ -61,12 +62,24 @@ final class InstanceStore: ObservableObject {
     private var timer: Timer?
     private var tickTimer: Timer?
     private var observers: [NSObjectProtocol] = []
-    private lazy var cachedBaseIcon: CGImage? = AppBuilder.claudeAppURL.flatMap { IconRenderer.claudeIcon(appURL: $0) }
+    private var baseIcons: [InstanceApp: CGImage] = [:]
 
     var claudeInstalled: Bool { AppBuilder.claudeAppURL != nil }
-    var baseIcon: CGImage? { cachedBaseIcon }
+    var chatGPTInstalled: Bool { AppBuilder.appURL(.chatgpt) != nil }
+
+    /// The installed app's icon, cached once per app.
+    func baseIcon(for app: InstanceApp) -> CGImage? {
+        if let cached = baseIcons[app] { return cached }
+        guard let url = AppBuilder.appURL(app), let icon = IconRenderer.claudeIcon(appURL: url) else { return nil }
+        baseIcons[app] = icon
+        return icon
+    }
     var mainClaudeIcon: NSImage {
         AppBuilder.claudeAppURL.map { NSWorkspace.shared.icon(forFile: $0.path) } ?? NSImage()
+    }
+
+    var mainChatGPTIcon: NSImage {
+        AppBuilder.appURL(.chatgpt).map { NSWorkspace.shared.icon(forFile: $0.path) } ?? NSImage()
     }
 
     /// - Parameter monitoring: false for one-shot command-line use (no timers or exit handling).
@@ -156,36 +169,52 @@ final class InstanceStore: ObservableObject {
 
     // MARK: Status
 
-    /// Reads which Claudes are running from the process table, not from NSWorkspace. An instance
-    /// takes over the process of its small launcher app, and macOS 27.0 then lists the app without a
+    /// Reads which apps are running from the process table, not from NSWorkspace. An instance takes
+    /// over the process of its small launcher app, and macOS 27.0 then lists the app without a
     /// process id (`NSRunningApplication.processIdentifier` is -1), so NSWorkspace can't say which
     /// process an instance is. The process table always can.
     func refreshStatus() {
-        let processes = Snapshots.claudeExecutable.map { ProcessInspector.claudeProcesses(executablePath: $0) } ?? []
-        let byDir = Dictionary(instances.map { (MC.normalize($0.dataDir), $0.id) }, uniquingKeysWith: { a, _ in a })
         var running: [UUID: pid_t] = [:]
-        var main: pid_t?
         var strays: [(pid: pid_t, executable: String)] = []
-        for process in processes {
-            // Should one Claude ever show up twice (a second copy that is about to give way to the
-            // first), keep the process already known.
-            if let dir = process.dataDir {
-                guard let id = byDir[dir] else { continue }
-                if running[id] == nil || process.pid == runningPIDs[id] { running[id] = process.pid }
-            } else if process.runsFromClone {
-                strays.append((process.pid, process.executable))   // an instance's copy of Claude, started without its data folder
-            } else if main == nil || process.pid == mainClaudePID {
-                main = process.pid
+        var allProcesses: [AppProcess] = []
+
+        for app in InstanceApp.allCases {
+            guard let executable = AppBuilder.appURL(app).flatMap({ Bundle(url: $0)?.executableURL?.path }) else { continue }
+            let processes = ProcessInspector.appProcesses(executablePath: executable)
+            allProcesses += processes
+            let appInstances = instances.filter { $0.app == app }
+            let byDir = Dictionary(appInstances.map { (MC.normalize($0.dataDir), $0.id) }, uniquingKeysWith: { a, _ in a })
+            var main: pid_t?
+            for process in processes {
+                if let dir = process.dataDir {
+                    guard let id = byDir[dir] else { continue }
+                    if running[id] == nil || process.pid == runningPIDs[id] { running[id] = process.pid }
+                } else if process.runsFromClone {
+                    strays.append((process.pid, process.executable))
+                } else if main == nil || (app == .claude && process.pid == mainClaudePID)
+                    || (app == .chatgpt && process.pid == mainChatGPTPID) {
+                    main = process.pid
+                }
+            }
+            if app == .claude {
+                let fromClaudeApp = processes.filter { !$0.runsFromClone }
+                let onClaudeApp = Set(fromClaudeApp.map(\.pid))
+                let sharing = instancesGetOwnCopy ? Set(running.filter { onClaudeApp.contains($0.value) }.keys) : []
+                if sharing != sharingClaudeApp { sharingClaudeApp = sharing }
+                claudeAppIsShared = fromClaudeApp.contains { $0.dataDir != nil }
+                claudeAppPIDs = onClaudeApp
+                if main != mainClaudePID { mainClaudePID = main }
+            } else if main != mainChatGPTPID {
+                mainChatGPTPID = main
             }
         }
-        let fromClaudeApp = processes.filter { !$0.runsFromClone }
-        let onClaudeApp = Set(fromClaudeApp.map(\.pid))
-        let sharing = instancesGetOwnCopy ? Set(running.filter { onClaudeApp.contains($0.value) }.keys) : []
 
-        // A Claude that was running and no longer is has quit. (The state below still describes the
+        // An app that was running and no longer is has quit. (The state below still describes the
         // moment before, which is what `handleExit` wants.)
-        let alive = Set(processes.map(\.pid))
-        let stillOpen = Set(running.keys.map(\.uuidString) + (main == nil ? [] : [ClaudeTarget.mainID]))
+        let alive = Set(allProcesses.map(\.pid))
+        let stillOpen = Set(running.keys.map(\.uuidString)
+            + (mainClaudePID == nil ? [] : [ClaudeTarget.mainID])
+            + (mainChatGPTPID == nil ? [] : [ClaudeTarget.chatGPTMainID]))
         for (pid, id) in pidToTarget where !alive.contains(pid) {
             if monitoring, !stillOpen.contains(id) {
                 handleExit(pid: pid)
@@ -195,16 +224,13 @@ final class InstanceStore: ObservableObject {
         }
 
         if running != runningPIDs { runningPIDs = running }
-        if main != mainClaudePID { mainClaudePID = main }
-        if sharing != sharingClaudeApp { sharingClaudeApp = sharing }
-        claudeAppIsShared = fromClaudeApp.contains { $0.dataDir != nil }
-        claudeAppPIDs = onClaudeApp
         // Remember who each pid was, so an exit can be attributed after the process is gone.
         for (id, pid) in running {
             pidToTarget[pid] = id.uuidString
             sleeping.remove(id)
         }
-        if let main { pidToTarget[main] = ClaudeTarget.mainID }
+        if let mainClaudePID { pidToTarget[mainClaudePID] = ClaudeTarget.mainID }
+        if let mainChatGPTPID { pidToTarget[mainChatGPTPID] = ClaudeTarget.chatGPTMainID }
         guard monitoring else { return }
         for stray in strays { closeStray(pid: stray.pid, executable: stray.executable) }
         noteSharedClaudeApp()
@@ -243,7 +269,8 @@ final class InstanceStore: ObservableObject {
         // macOS doesn't know this instance's process id (see `refreshStatus`). It does know the path
         // the instance runs from, and opening an app that is already running brings it forward.
         if app?.activate(options: [.activateAllWindows]) == true { return }
-        guard let executable = ProcessInspector.executablePath(of: pid), ProcessInspector.isCloneExecutable(executable) else { return }
+        guard let executable = ProcessInspector.executablePath(of: pid),
+              ProcessInspector.isRuntimeCloneExecutable(executable) else { return }
         let bundle = URL(fileURLWithPath: executable).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         NSWorkspace.shared.openApplication(at: bundle, configuration: openConfiguration(activate: true)) { _, _ in }
     }
@@ -303,7 +330,7 @@ final class InstanceStore: ObservableObject {
     }
 
     func previewIcon(for instance: Instance) -> NSImage? {
-        guard let base = baseIcon else { return nil }
+        guard let base = baseIcon(for: instance.app) else { return nil }
         let image = IconRenderer.render(base: base, color: instance.color, number: instance.number,
                                         style: instance.style, label: instance.label, api: instance.usesAPI)
         return NSImage(cgImage: image, size: NSSize(width: 512, height: 512))
@@ -333,7 +360,7 @@ final class InstanceStore: ObservableObject {
     /// - Parameter api: the API connection for an API instance; nil for a Claude account sign-in.
     func create(_ draft: Instance, copyMainData: Bool, api: APIConnection? = nil) async {
         reloadIfChangedOnDisk()
-        guard let base = baseIcon else { errorMessage = BuildError.claudeMissing.localizedDescription; return }
+        guard let base = baseIcon(for: draft.app) else { errorMessage = BuildError.appMissing(draft.app).localizedDescription; return }
         var instance = draft
         instance.name = instance.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if api != nil { instance.dataDir = instance.apiDataDir }
@@ -374,8 +401,8 @@ final class InstanceStore: ObservableObject {
             errorMessage = "\(edited.name) no longer exists."
             return
         }
-        guard let base = baseIcon else {
-            errorMessage = "Nothing was saved: \(BuildError.claudeMissing.localizedDescription)"
+        guard let base = baseIcon(for: edited.app) else {
+            errorMessage = "Nothing was saved: \(BuildError.appMissing(edited.app).localizedDescription)"
             return
         }
         var instance = edited
@@ -468,8 +495,8 @@ final class InstanceStore: ObservableObject {
 
     /// Rebuilds instance apps that are missing or were made by an older launcher.
     func repairApps(force: Bool = false) {
-        guard let base = baseIcon else { return }
         for instance in instances where force || !AppBuilder.isUpToDate(instance) {
+            guard let base = baseIcon(for: instance.app) else { continue }
             do { try AppBuilder.build(instance, baseIcon: base) } catch {
                 errorMessage = "Could not rebuild \(instance.name): \(error.localizedDescription)"
             }
@@ -484,7 +511,7 @@ final class InstanceStore: ObservableObject {
             return
         }
         sleeping.remove(instance.id)
-        if !FileManager.default.fileExists(atPath: instance.appURL.path), let base = baseIcon {
+        if !FileManager.default.fileExists(atPath: instance.appURL.path), let base = baseIcon(for: instance.app) {
             try? AppBuilder.build(instance, baseIcon: base)
         }
         let config = openConfiguration(activate: activate)
@@ -525,7 +552,7 @@ final class InstanceStore: ObservableObject {
             if activate { bringForward(pid: pid) }
             return
         }
-        guard let url = AppBuilder.claudeAppURL else { errorMessage = BuildError.claudeMissing.localizedDescription; return }
+        guard let url = AppBuilder.claudeAppURL else { errorMessage = BuildError.appMissing(.claude).localizedDescription; return }
         let config = openConfiguration(activate: activate)
         config.createsNewApplicationInstance = claudeAppIsShared
         NSWorkspace.shared.openApplication(at: url, configuration: config) { [weak self] _, error in

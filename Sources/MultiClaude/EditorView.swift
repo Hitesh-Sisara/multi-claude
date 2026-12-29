@@ -48,7 +48,7 @@ struct EditorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(target.isNew ? "New Claude Instance" : "Edit \(target.instance.name)")
+            Text(target.isNew ? "New \(target.instance.app.displayName) Instance" : "Edit \(target.instance.name)")
                 .font(.title3.weight(.bold))
 
             HStack(alignment: .top, spacing: 26) {
@@ -108,6 +108,26 @@ struct EditorView: View {
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if target.isNew {
+                field("App") {
+                    Picker("App", selection: Binding(
+                        get: { draft.app },
+                        set: { newApp in
+                            draft.app = newApp
+                            draft.name = newApp == .chatgpt
+                                ? draft.name.replacingOccurrences(of: "Claude", with: "ChatGPT")
+                                : draft.name.replacingOccurrences(of: "ChatGPT", with: "Claude")
+                            draft.label = ""
+                            if newApp == .chatgpt { draft.dataDir = draft.accountDataDir }
+                        }
+                    )) {
+                        ForEach(InstanceApp.allCases) { Text($0.displayName).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 200)
+                }
+            }
             field("Name") {
                 TextField("Claude Work", text: $draft.name).textFieldStyle(.roundedBorder)
             }
@@ -154,7 +174,7 @@ struct EditorView: View {
                 Toggle("Never put this instance to sleep", isOn: Binding(get: { draft.neverSleep == true },
                                                                        set: { draft.neverSleep = $0 ? true : nil }))
             }
-            if target.isNew && !useAPI {
+            if target.isNew && !useAPI && draft.app == .claude {
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle("Start with a copy of my main Claude's data", isOn: $copyMainData)
                     Text("Copies sign-in, settings and history, so it opens signed in to the same account. Leave this off to sign in to a different account. For the cleanest copy, quit Claude first.")
@@ -168,17 +188,19 @@ struct EditorView: View {
 
     private var connection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                Text("Connect with").foregroundStyle(.secondary)
-                Picker("Connect with", selection: $useAPI) {
-                    Text("Claude account").tag(false)
-                    Text("API key").tag(true)
+            if draft.app == .claude {
+                HStack(spacing: 12) {
+                    Text("Connect with").foregroundStyle(.secondary)
+                    Picker("Connect with", selection: $useAPI) {
+                        Text("Claude account").tag(false)
+                        Text("API key").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(width: 260)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 260)
             }
-            if useAPI {
+            if draft.app == .claude && useAPI {
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 8) {
                     GridRow {
                         label("Base URL")

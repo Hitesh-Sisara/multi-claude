@@ -91,11 +91,19 @@ enum Snapshots {
         }.sorted { $0.createdAt > $1.createdAt }
     }
 
-    static var claudeVersion: String {
-        guard let app = AppBuilder.claudeAppURL,
-              let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist")) else { return "?" }
+    static var claudeVersion: String { version(of: .claude) }
+
+    static func version(of app: InstanceApp) -> String {
+        guard let appURL = AppBuilder.appURL(app),
+              let info = NSDictionary(contentsOf: appURL.appendingPathComponent("Contents/Info.plist")) else { return "?" }
         return (info["CFBundleShortVersionString"] as? String) ?? "?"
     }
+
+    static func executable(for app: InstanceApp) -> String? {
+        AppBuilder.appURL(app).flatMap { Bundle(url: $0)?.executableURL?.path }
+    }
+
+    static var claudeExecutable: String? { executable(for: .claude) }
 
     // MARK: Listing
 
@@ -130,7 +138,7 @@ enum Snapshots {
     /// the clone is archived, so the Claude keeps running and nothing is interrupted. Such a copy is like
     /// the folder after a power cut, which Claude recovers from; a backup of a closed Claude is cleaner.
     static func create(_ target: ClaudeTarget, reason: String, whileOpen allowOpen: Bool = false) throws -> SnapshotInfo {
-        guard let claudeExe = claudeExecutable else { throw BuildError.claudeMissing }
+        guard let claudeExe = claudeExecutable else { throw BuildError.appMissing(.claude) }
         let open = target.runningPID(claudeExecutable: claudeExe) != nil
         if open && !allowOpen { throw SnapshotError.running(target.name) }
         guard FileManager.default.fileExists(atPath: target.dataDir.path) else {
@@ -285,7 +293,7 @@ enum Snapshots {
     /// Returns the safety snapshot of the folder that was replaced (nil if there was nothing to keep).
     @discardableResult
     static func restore(archive: URL, into target: ClaudeTarget) throws -> SnapshotInfo? {
-        guard let claudeExe = claudeExecutable else { throw BuildError.claudeMissing }
+        guard let claudeExe = claudeExecutable else { throw BuildError.appMissing(.claude) }
         if target.runningPID(claudeExecutable: claudeExe) != nil { throw SnapshotError.running(target.name) }
         guard FileManager.default.fileExists(atPath: archive.path) else { throw SnapshotError.missing(archive.lastPathComponent) }
 
@@ -342,10 +350,6 @@ enum Snapshots {
             try? fm.trashItem(at: old, resultingItemURL: nil)
         }
         return safety
-    }
-
-    static var claudeExecutable: String? {
-        AppBuilder.claudeAppURL.flatMap { Bundle(url: $0)?.executableURL?.path }
     }
 }
 

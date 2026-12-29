@@ -1,11 +1,49 @@
 import Darwin
 import Foundation
 
+/// An app Multi Claude can run as separate instances.
+public enum InstanceApp: String, Codable, CaseIterable, Identifiable, Sendable {
+    case claude
+    case chatgpt
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .claude: return "Claude"
+        case .chatgpt: return "ChatGPT"
+        }
+    }
+
+    public var bundleIdentifier: String {
+        switch self {
+        case .claude: return "com.anthropic.claudefordesktop"
+        case .chatgpt: return "com.openai.codex"
+        }
+    }
+
+    public var defaultAppPath: String {
+        switch self {
+        case .claude: return "/Applications/Claude.app"
+        case .chatgpt: return "/Applications/ChatGPT.app"
+        }
+    }
+
+    public var executableName: String { displayName }
+
+    /// Every app Multi Claude supports uses Chromium's switch to move its data.
+    public var dataDirSwitch: String { "--user-data-dir=" }
+
+    /// ChatGPT's Codex data (sign-in, sessions, settings) lives outside its Electron data folder
+    /// unless CODEX_HOME is set. Each instance gets its own so accounts and chats never mix.
+    public var hasSeparateCodexHome: Bool { self == .chatgpt }
+}
+
 /// Constants shared by the manager app and the per-instance launcher.
 public enum MC {
     /// Bundle identifier of the official Claude Desktop app.
-    public static let claudeBundleID = "com.anthropic.claudefordesktop"
-    public static let defaultClaudeAppPath = "/Applications/Claude.app"
+    public static let claudeBundleID = InstanceApp.claude.bundleIdentifier
+    public static let defaultClaudeAppPath = InstanceApp.claude.defaultAppPath
 
     /// Chromium/Electron switch that moves all app data (cookies, login, settings) to another folder.
     public static let dataDirSwitch = "--user-data-dir="
@@ -15,6 +53,8 @@ public enum MC {
     public static let infoKeyDataDir = "MCDataDir"
     public static let infoKeyInstanceID = "MCInstanceID"
     public static let infoKeyExtraArgs = "MCExtraArgs"
+    public static let infoKeyApp = "MCApp"
+    public static let infoKeyCodexHome = "MCCodexHome"
 
     public static let instanceBundleIDPrefix = "com.multiclaude.instance."
 
@@ -111,16 +151,19 @@ public enum MC {
     }
 }
 
-/// A running Claude main process (not a helper/renderer).
-public struct ClaudeProcess: Hashable {
+/// A running main app process (not a helper/renderer).
+public struct AppProcess: Hashable {
     public let pid: pid_t
-    /// `nil` means the process uses Claude's default data folder (the "main" Claude).
+    /// `nil` means the process uses the app's default data folder (the "main" app).
     public let dataDir: String?
     /// Path of the executable it runs.
     public let executable: String
-    /// True when it runs from an instance's clone of Claude.app rather than the installed Claude.app.
+    /// True when it runs from an instance's clone rather than the installed app.
     public let runsFromClone: Bool
 }
+
+/// Kept for compatibility with code written before ChatGPT support.
+public typealias ClaudeProcess = AppProcess
 
 /// Low-level process inspection that does not need AppKit (safe to call from the launcher before `exec`).
 public enum ProcessInspector {
@@ -162,7 +205,7 @@ public enum ProcessInspector {
         return Array(pids.prefix(Int(filled))).filter { $0 > 0 }
     }
 
-    /// The `--user-data-dir` value of a Claude process, if any.
+    /// The `--user-data-dir` value of an app process, if any.
     public static func dataDir(fromArguments args: [String]) -> String? {
         for arg in args.dropFirst() where arg.hasPrefix(MC.dataDirSwitch) {
             return MC.normalize(String(arg.dropFirst(MC.dataDirSwitch.count)))
@@ -170,18 +213,23 @@ public enum ProcessInspector {
         return nil
     }
 
-    /// True when `path` is the main executable of a clone under the runtime root
-    /// (helpers live in `Contents/Frameworks/…` and have other names).
+    /// True when `path` is the main executable of any instance's clone under the runtime root.
     public static func isCloneExecutable(_ path: String, executableName: String = "Claude") -> Bool {
         path.hasPrefix(runtimeRootPrefix) && path.hasSuffix(".app/Contents/MacOS/" + executableName)
             && !path.contains(".app/Contents/Frameworks/")
     }
 
+    /// Like `isCloneExecutable`, without assuming which app the clone contains.
+    public static func isRuntimeCloneExecutable(_ path: String) -> Bool {
+        path.hasPrefix(runtimeRootPrefix) && path.contains(".app/Contents/MacOS/")
+            && !path.contains(".app/Contents/Frameworks/")
+    }
+
     private static let runtimeRootPrefix = MC.realPath(MC.runtimeRoot.path) + "/"
 
-    /// Finds running main Claude processes: the installed Claude (`executablePath`) and every
-    /// instance running from its own clone. Helper processes (renderer, GPU …) are ignored.
-    public static func claudeProcesses(executablePath: String) -> [ClaudeProcess] {
+    /// Finds running main app processes: the installed app (`executablePath`) and every instance
+    /// running from its own clone. Helper processes (renderer, GPU …) are ignored.
+    public static func appProcesses(executablePath: String) -> [AppProcess] {
         let target = MC.realPath(executablePath)
         let name = (target as NSString).lastPathComponent
         let me = getpid()
@@ -190,8 +238,13 @@ public enum ProcessInspector {
             let clone = isCloneExecutable(path, executableName: name)
             guard clone || path == target || MC.normalize(path) == MC.normalize(executablePath),
                   let args = arguments(of: pid), !args.contains(where: { $0.hasPrefix("--type=") }) else { return nil }
-            return ClaudeProcess(pid: pid, dataDir: dataDir(fromArguments: args), executable: path, runsFromClone: clone)
+            return AppProcess(pid: pid, dataDir: dataDir(fromArguments: args), executable: path, runsFromClone: clone)
         }
+    }
+
+    /// Claude-specific name kept for existing callers.
+    public static func claudeProcesses(executablePath: String) -> [ClaudeProcess] {
+        appProcesses(executablePath: executablePath)
     }
 
     /// Every process (main or helper) whose executable lives under `directory`.
@@ -275,10 +328,15 @@ public enum RuntimeFiles {
             .first { $0.hasSuffix(".app") && !isSymlink(dir + "/" + $0) }
     }
 
-    /// True when a main Claude process (not just a leftover helper) runs from this instance's clone.
-    public static func cloneInUse(instanceID: String, executableName: String = "Claude") -> Bool {
-        ProcessInspector.processes(under: MC.runtimeDir(instanceID: instanceID).path)
-            .contains { ProcessInspector.isCloneExecutable($0.executable, executableName: executableName) }
+    /// True when any main app process (not just a helper) runs from this instance's clone.
+    /// Pass `executableName` when the caller knows which app it launched.
+    public static func cloneInUse(instanceID: String, executableName: String? = nil) -> Bool {
+        ProcessInspector.processes(under: MC.runtimeDir(instanceID: instanceID).path).contains { process in
+            if let executableName {
+                return ProcessInspector.isCloneExecutable(process.executable, executableName: executableName)
+            }
+            return ProcessInspector.isRuntimeCloneExecutable(process.executable)
+        }
     }
 
     /// Retires an instance's clone once its Claude has quit. Call with the instance's lock held.
